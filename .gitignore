@@ -1,9 +1,9 @@
-# OS / editor
+# 系统 / 编辑器
 .DS_Store
 .vscode/
 .idea/
 
-# LaTeX build output
+# LaTeX 编译产物
 *.aux
 *.log
 *.out
@@ -23,7 +23,7 @@ __pycache__/
 venv/
 *.egg-info/
 
-# Data, runs, checkpoints (too large for git)
+# 数据、实验记录、checkpoint（太大，不进 git）
 data/
 datasets/
 outputs/
@@ -35,9 +35,9 @@ checkpoints/
 *.pth
 *.safetensors
 
-# Course materials (not ours to redistribute)
+# 课程材料（不能公开再分发）
 course_materials/
 
-# Secrets (VLM API keys etc.)
+# 密钥（VLM API key 等）
 .env
 *.key

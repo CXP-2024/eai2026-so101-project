@@ -1,27 +1,29 @@
 # eai2026-so101-project
 
-Course final project for Embodied AI 2026, Track 1 (LeRobot SO-101).
+Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
 
-**Topic (tentative):** closed-loop VLM planning with verifiable subgoals for
-long-horizon manipulation. A hosted VLM plans and checks subgoals; a
-language-conditioned VLA executes them on a dual-arm SO-101 setup. The
-self-defined task family, *LongSort*, extends the benchmark Sort and Stack
-tasks to more objects, instructed colour-to-zone mappings and ordered stacking.
+**暂定题目：** 用可验证子目标做闭环 VLM 规划，完成长程操作任务。高层由云端大模型（VLM）规划并检查子目标，底层由语言条件的 VLA 在双臂 SO-101 上执行。
 
-## Contents
+**自选任务 LongSort：** 在基础任务 Sort 和 Stack 上扩展，物体更多，由指令指定“颜色 → 区域”的对应关系和叠放顺序。
 
-| Path | What |
+## 目录
+
+| 路径 | 内容 |
 |---|---|
-| [`PLAN.md`](PLAN.md) | Tentative plan (Chinese): scoring, task design, method, baselines, timeline, open questions |
-| [`midterm_report/main.tex`](midterm_report/main.tex) | Mid-term report draft (NeurIPS 2026 template, due 2026-12-02) |
+| [`PLAN.md`](PLAN.md) | 暂定计划：评分结构、任务设计、方法、对照实验、时间线、待问助教的问题 |
+| [`midterm_report/main.tex`](midterm_report/main.tex) | 中期报告草稿（英文，NeurIPS 2026 模板，12/2 截止） |
 
-Planned (not yet started): simulation environments for Lift / Stack / Sort,
-scripted expert, policy training, VLM planner.
+计划中、尚未开始：Lift / Stack / Sort 仿真环境、脚本专家、策略训练、VLM planner。
 
-## Building the report
+## 编译报告
 
-Put the official `neurips_2026.sty` next to `midterm_report/main.tex` (or
-upload both to Overleaf) and compile with `pdflatex`. Red `[TODO: ...]` marks
-are placeholders for results that are not in yet.
+1. 把官方的 `neurips_2026.sty` 放到 `midterm_report/main.tex` 旁边，或者两个文件一起上传到 Overleaf。
+2. 用 `pdflatex` 编译。
 
-Course handouts and reference scripts are not included in this repository.
+红色的 `[TODO: ...]` 是结果占位，提交前必须换成实际跑出来的数据。
+
+## 语言约定
+
+文档用中文，只有要提交的报告（`midterm_report/` 以及之后的期末报告）用英文。
+
+课程讲义和参考脚本不放进本仓库。
