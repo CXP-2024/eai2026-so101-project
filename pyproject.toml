@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eai-so101"
+version = "0.1.0"
+description = "Embodied AI 2026 Track 1 (LeRobot SO-101) simulation, scripted experts, and LongSort"
+requires-python = ">=3.10"
+dependencies = [
+    "sapien>=3.0.0",
+    "mplib>=0.2.0",
+    "gymnasium>=1.0.0",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "opencv-python-headless>=4.8.0",
+    "Pillow>=10.0.0",
+    "tyro>=0.8.0",
+    "matplotlib>=3.8.0",
+    "imageio>=2.34.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

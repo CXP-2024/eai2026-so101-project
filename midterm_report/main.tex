@@ -34,146 +34,138 @@ for Long-Horizon Manipulation on SO-101}
 
 % ---------------------------------------------------------------------
 \section{Topic and Team}
-We take Track~1. The project has two parts.
-(i)~\textbf{Benchmark}: Gym-style simulation of \emph{Lift}, \emph{Stack} and
-\emph{Sort}, scripted data collection, and a deployable policy that maps RGB
-images, a prompt and proprioception to SO-101 target joint positions.
-(ii)~\textbf{Self-defined task}: \emph{LongSort}, a family of instruction-conditioned,
-long-horizon, dual-arm rearrangement tasks, solved by a hierarchical system in
-which a vision-language model (VLM) plans \emph{and verifies} subgoals while a
-language-conditioned vision-language-action (VLA) policy executes them.
-\textbf{Roles:} \todo{A} simulation; \todo{B} scripted expert and data;
-\todo{C} policy learning and real-robot interface; \todo{D} VLM planner,
+We take Track~1 with two parts:
+(i)~\textbf{Benchmark}---Gym-style simulation of \emph{Lift}, \emph{Stack}, and
+\emph{Sort}, scripted trajectory collection, and deployable policies mapping
+RGB images, prompt, and proprioception to SO-101 target joint positions;
+(ii)~\textbf{Self-defined task}---\emph{LongSort}, instruction-conditioned
+long-horizon dual-arm rearrangement solved by a VLM that plans \emph{and
+verifies} subgoals paired with a language-conditioned VLA executor.
+\textbf{Roles:} \todo{A} simulation; \todo{B} scripted expert \& data;
+\todo{C} policy learning \& real-robot interface; \todo{D} VLM planner,
 literature review, writing.
 
 % ---------------------------------------------------------------------
 \section{Technical Progress}
 \paragraph{Simulation.}
-We build the scene in \todo{SAPIEN / ManiSkill3} following the course handout:
-three tabletop zones (16.6/15.6/16.6\,cm, 1.8\,cm tape), two SO-101 arms loaded
-from the provided URDF, one wrist camera per arm ($640\times480$,
-FOV$_y=50^\circ$) and a top-down front camera at 40.7\,cm with the calibrated
-intrinsics; the real lens distortion is reproduced from the provided
-coefficients. Each task exposes \texttt{reset(seed)}, \texttt{step(action)}, a
-success predicate and a step limit (Table~\ref{tab:env}).
+We built a modular Gymnasium suite in SAPIEN~3.0 reproducing the course
+tabletop: three taped zones (16.6/15.6/16.6\,cm $\times$ 16.4\,cm, 1.8\,cm
+tape, central seam), dual SO-101 arms from the official URDF at $\pm 18.1$\,cm,
+wrist cameras ($640\times480$, FOV$_y=50^\circ$), and a front camera at
+40.7\,cm matching calibrated intrinsics and barrel distortion via precomputed
+OpenCV remap tables. All tasks expose 20\,Hz target joint position control
+(6/12-DoF), seeded \texttt{reset(seed)}, \texttt{step(action)}, and
+stability-checked predicates (Table~\ref{tab:env}). Two physics fixes were
+critical: (i)~decomposing the non-convex \texttt{Wrist\_Cam\_Mount} collision
+hull on \texttt{gripper\_link} at load time (leaving the official URDF
+untouched) into flat fixed-jaw and upper-housing boxes so it no longer bridges
+the jaw cavity; and (ii)~using 32 PhysX position solver iterations to prevent
+closed-loop grasp leakage into \texttt{wrist\_flex}.
 
 \begin{table}[h]
-\centering\small
-\caption{Benchmark environments. \todo{fill in thresholds and status}}
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Track~1 environments and 50-seed scripted-expert results (\texttt{seed 0--49}, 20\,Hz).}
 \label{tab:env}
-\begin{tabular}{lllll}
+\begin{tabular}{llllll}
 \toprule
-Task & Initial region & Success predicate & $T_{\max}$ & Status\\
+Task & Initial region & Success predicate & $T_{\max}$ & Expert (50 seeds) & Steps\\
 \midrule
-Lift  & red cube, right zone        & cube raised $\geq$5\,cm above table & \todo{} & \todo{}\\
-Stack & red + green, right zone     & red centred on green, stable \todo{$k$} steps & \todo{} & \todo{}\\
-Sort  & red + green, middle zone    & red in right zone, green in left zone, stable & \todo{} & \todo{}\\
+Lift  & red cube, right zone     & bottom $\geq$5\,cm, stable $k{=}5$ & 160 & 48/50 (96.0\%) & 71.0\\
+Stack & red + green, right zone  & $d_{xy}\leq$1.5\,cm, $\Delta z\approx$3\,cm, $k{=}10$ & 260 & 48/50 (96.0\%) & 132.0\\
+Sort  & red + green, middle zone & red right, green left, stable $k{=}10$ & 380 & 47/50 (94.0\%) & 307.0\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Scripted expert.}
-Top-down grasps via inverse kinematics / motion planning (\todo{mplib}) on the
-5-DoF arm: approach, descend, close, lift, transport, place. Phase boundaries
-are logged, so every trajectory carries subtask labels (``pick the red cube'',
-``place it in the right zone''), which we later use to train the executor.
-
-\paragraph{Policy baseline.}
-\todo{e.g. ACT / SmolVLA trained with LeRobot on the official real-robot
-dataset (50 Lift, 100 Stack, 100 Sort episodes); what is trained so far.}
-
-\paragraph{VLM planner prototype.}
-The planner is a hosted VLM (\todo{model}) called through its API, so no VLM
-weights compete with the executor for the 8\,GB GPU of the evaluation host.
-Given the instruction and the first front-camera frame, it returns a JSON plan. Each step names an arm, a skill
-(\texttt{pick}, \texttt{place\_in\_zone}, \texttt{place\_on}), its arguments and
-an \emph{expected state} (e.g.\ ``red cube inside right zone, right gripper
-empty'') that can be checked as a yes/no question at run time.
+\paragraph{Scripted expert and data pipeline.}
+For the 5-DoF arm, we built a damped-least-squares top-down IK solver on
+SAPIEN's Pinocchio Jacobian targeting TCP position, downward approach axis,
+and cube-aligned yaw. Using 4-fold cube symmetry, it prefers
+$\texttt{wrist\_roll}\approx 0$ and switches to an orthogonal face near the
+inner shoulder limit. Descending with a 23\,mm open-jaw offset (8\,mm
+clearance) slides the 3\,cm cube flush against the flat fixed jaw upon closure,
+giving a deterministic $-15.0$\,mm gripped center for 15\,mm-compensated
+placement. Cosine-interpolated waypoints log phase and subtask labels
+(\texttt{pick}, \texttt{place\_on}, \texttt{place\_in\_zone}), and our
+collector exports synced RGB, proprioception, actions, and labels. The VLM
+planner will call a hosted API (\todo{model TBD}) to stay off the 8\,GB
+evaluation GPU, outputting JSON steps with verifiable yes/no \emph{expected
+states}. \todo{Optional before 12/02: add VLM prototype or ACT curve.}
 
 % ---------------------------------------------------------------------
 \section{Preliminary Results}
-\begin{figure}[h]
+Figure~\ref{fig:scene} shows close alignment between our distorted front render
+and the real setup (zones, tape curvature, dual-arm framing). Over 50 seeded
+episodes per task (Table~\ref{tab:env}), our scripted expert achieves
+\textbf{96.0\%} on \emph{Lift} (48/50), \textbf{96.0\%} on \emph{Stack}
+(48/50; mean/median $xy$ error 4.01/3.69\,mm), and \textbf{94.0\%} on
+\emph{Sort} (47/50; 0 IK failures), well above the 50\% bar. Failures are rare
+edge slips on \emph{Lift} (2/50) and \emph{Sort} (3/50, green succeeded), plus
+two \emph{Stack} cases (1 drop; 1 stable stack at $d_{xy}{=}15.7$\,mm).
+
+\begin{figure}[t]
 \centering
-\fbox{\parbox[c][3.2cm][c]{0.95\linewidth}{\centering
-\todo{(a) real front camera, (b) simulated front camera with distortion,
-(c) simulated wrist camera, (d) Sort initial state in simulation}}}
-\caption{Simulated scene versus the real setup.}
+\includegraphics[width=0.98\linewidth]{figures/scene_comparison.png}
+\caption{Real vs.\ simulated setup: (a)~real front camera, (b)~simulated front
+camera with barrel distortion, (c)~simulated right wrist camera, and
+(d)~simulated \emph{Sort} initial state.}
 \label{fig:scene}
 \end{figure}
-
-\todo{Scripted expert success rate over $N$ seeded episodes: Lift x\%, Stack
-y\%, Sort z\%.}
-\todo{VLM prototype on frames sampled from the official dataset: plan accuracy
-on $n$ scenes; subgoal-verification precision / recall on $m$ labelled frames.}
-\todo{Optional: baseline training curve or first evaluation numbers.}
 
 % ---------------------------------------------------------------------
 \section{Self-Defined Task and Planned Method}
 \paragraph{LongSort.}
-L1 is the benchmark Sort (2 cubes). L2 sorts 4 cubes by colour with both arms
-according to an instructed colour-to-zone mapping (8 primitive steps). L3 adds
-stacking in an instructed order. A held-out split uses colour-to-zone mappings
-and stacking orders never seen in training. The task covers three complexity
-dimensions: long horizon, dual-arm coordination and instruction following.
+L1 matches benchmark Sort (2 cubes); L2 sorts 4 cubes with both arms under an
+instructed colour-to-zone mapping (8 steps); L3 adds instructed-order stacking.
+A held-out split tests unseen mappings and stacking orders along three
+dimensions: long horizon, dual-arm coordination, and instruction following.
 
-\paragraph{Method.}
-A VLM planner decomposes the instruction into verifiable subgoals; a
-language-conditioned executor (SmolVLA~\cite{smolvla} fine-tuned on
-subtask-labelled atomic skills) carries them out. Instead of appending every
-frame to the VLM context, a monitor keeps a sliding window of the last $k$
-frames and queries the VLM only on events (gripper open/close detected from
-proprioception, end of an action chunk, timeout). Because every API call
-adds latency (\todo{measured} s per call), event-triggered querying keeps the number of calls
-per episode small, and calls run asynchronously while the executor continues
-the current subgoal. A failed check triggers a retry or a re-plan. The whole system sits behind the course
-\texttt{get\_action} interface, so the real-robot evaluation needs no changes.
-
-\paragraph{Planned baselines and metrics.}
-B1: flat VLA conditioned on the full instruction. B2: hierarchical with
-oracle subgoal switching from simulator state (upper bound for the executor).
-B3: open-loop VLM plan with fixed-time switching. Metrics: task success,
-completed subtasks per episode, success versus horizon length, verification
-precision/recall, VLM API calls, latency and cost per episode, and recovery rate when a
-cube is knocked out of the gripper mid-transport.
-
-\paragraph{Related work.}
-Hierarchical language planning for robots: SayCan~\cite{saycan}, Inner
-Monologue~\cite{innermonologue}, Hi Robot~\cite{hirobot},
-$\pi_{0.5}$~\cite{pi05}. Low-level policies: ACT~\cite{act}, Diffusion
-Policy~\cite{dp}, $\pi_0$~\cite{pi0}, SmolVLA~\cite{smolvla}. Long-horizon
-language-conditioned benchmarks: CALVIN~\cite{calvin}, LIBERO~\cite{libero}.
+\paragraph{Method and evaluation.}
+A VLM planner decomposes instructions into verifiable subgoals executed by a
+language-conditioned policy (SmolVLA~\cite{smolvla} fine-tuned on atomic-skill
+trajectories). A sliding-window monitor ($k$ frames) queries the VLM
+asynchronously on events (gripper open/close from proprioception, chunk end,
+timeout), keeping API calls low (\todo{measured}\,s/call) and triggering
+retries or re-planning on failed checks behind \texttt{get\_action}. We will
+compare against B1 (flat VLA), B2 (oracle state switching, executor upper
+bound), and B3 (open-loop VLM plan, fixed-time switching) on task success,
+completed subtasks, horizon scaling, verifier precision/recall, API
+calls/latency/cost, and mid-transport drop recovery. Related work covers
+hierarchical planning~\cite{saycan,innermonologue,hirobot,pi05}, visuomotor
+policies~\cite{act,dp,pi0,smolvla}, and long-horizon
+benchmarks~\cite{calvin,libero}.
 
 % ---------------------------------------------------------------------
 \section{Timeline}
-\begin{table}[h]
-\centering\small
-\begin{tabular}{lll}
+\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llp{9.5cm}}
 \toprule
-Dates & Milestone & Owner\\
+Dates & Owner & Milestone\\
 \midrule
-12/03--12/09 & All three envs final; scripted expert $>$50\% on Lift/Stack/Sort; labelled sim data & A, B\\
-12/03--12/13 & Benchmark policies (RGB + prompt + proprio) evaluated in sim; real-data policy behind \texttt{get\_action} & C\\
-12/07--12/16 & LongSort L1--L3 envs and atomic-skill data; VLM planner + verifier; literature review & A, B, D\\
-12/14--12/20 & Executor training; system integration; real-robot test session (Week 14, tentative) & C, D\\
-12/21--12/27 & B1--B3 vs.\ ours; ablations (query rate, window $k$, verifier); failure analysis; demo videos & all\\
-12/28--12/30 & Slides; in-class presentation (12/30) & all\\
-12/31--01/06 & Final report, code, checkpoints, run instructions (deadline 01/06) & all\\
+12/03--12/09 & A, B & Bulk subtask-labelled sim data (Lift/Stack/Sort); LeRobot dataset export\\
+12/03--12/13 & C & Sim benchmark policies (RGB+prompt+proprio); real-data policy in \texttt{get\_action}\\
+12/07--12/16 & A, B, D & LongSort L1--L3 envs \& atomic-skill data; VLM planner/verifier; lit.\ review\\
+12/14--12/20 & C, D & Executor training; system integration; on-site real-robot test (Week 14, tentative)\\
+12/21--12/27 & all & B1--B3 vs.\ ours; ablations (query rate, window $k$, verifier); failure analysis; videos\\
+12/28--12/30 & all & Slides and in-class presentation (12/30)\\
+12/31--01/06 & all & Final report, code, checkpoints, and run instructions (deadline 01/06)\\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{center}
 
-\small
+\scriptsize
 \begin{thebibliography}{10}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \bibitem{saycan} M.~Ahn et al. Do as I can, not as I say: Grounding language in robotic affordances. \emph{CoRL}, 2022.
 \bibitem{innermonologue} W.~Huang et al. Inner Monologue: Embodied reasoning through planning with language models. \emph{CoRL}, 2022.
-\bibitem{hirobot} L.~X.~Shi et al. Hi Robot: Open-ended instruction following with hierarchical vision-language-action models. \emph{arXiv:2502.19417}, 2025.
+\bibitem{hirobot} L.~X.~Shi et al. Hi Robot: Open-ended instruction following with hierarchical VLA models. \emph{arXiv:2502.19417}, 2025.
 \bibitem{pi05} Physical Intelligence. $\pi_{0.5}$: A vision-language-action model with open-world generalization. \emph{arXiv:2504.16054}, 2025.
 \bibitem{act} T.~Z.~Zhao et al. Learning fine-grained bimanual manipulation with low-cost hardware. \emph{RSS}, 2023.
 \bibitem{dp} C.~Chi et al. Diffusion Policy: Visuomotor policy learning via action diffusion. \emph{RSS}, 2023.
 \bibitem{pi0} K.~Black et al. $\pi_0$: A vision-language-action flow model for general robot control. \emph{arXiv:2410.24164}, 2024.
 \bibitem{smolvla} M.~Shukor et al. SmolVLA: A vision-language-action model for affordable and efficient robotics. \emph{arXiv:2506.01844}, 2025.
-\bibitem{calvin} O.~Mees et al. CALVIN: A benchmark for language-conditioned policy learning for long-horizon robot manipulation tasks. \emph{RA-L}, 2022.
-\bibitem{libero} B.~Liu et al. LIBERO: Benchmarking knowledge transfer for lifelong robot learning. \emph{NeurIPS Datasets and Benchmarks}, 2023.
+\bibitem{calvin} O.~Mees et al. CALVIN: A benchmark for language-conditioned policy learning for long-horizon manipulation. \emph{RA-L}, 2022.
+\bibitem{libero} B.~Liu et al. LIBERO: Benchmarking knowledge transfer for lifelong robot learning. \emph{NeurIPS}, 2023.
 \end{thebibliography}
 
 \end{document}

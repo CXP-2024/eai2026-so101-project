@@ -71,9 +71,9 @@ Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。课程原始要求
 
 ## 6. 中期报告（12/2 截止）需要的证据
 
-- [ ] 仿真场景渲染图：带畸变的 front 相机 + wrist 相机，与真机照片并排
-- [ ] 脚本专家在 Lift（尽量加上 Stack）上 N 个随机种子的成功率
-- [ ] VLM 原型：从官方数据抽帧，测计划正确率，以及“子任务是否完成”判断的精确率和召回率
+- [x] 仿真场景渲染图：带畸变的 front 相机 + wrist 相机，与真机照片并排（已生成 `midterm_report/figures/scene_comparison.png`）
+- [x] 脚本专家在 Lift / Stack / Sort 上 50 个随机种子的成功率（Lift 96.0%、Stack 96.0%、Sort 94.0%）
+- [ ] VLM 原型：待定 API 后从官方/仿真数据抽帧，测计划正确率与子目标完成判断的精确率/召回率
 - [ ] （可选）ACT 在官方 Lift 数据上的训练曲线
 
 报告骨架见 [`midterm_report/main.tex`](midterm_report/main.tex)。所有 `\todo{}` 必须换成实际跑出来的结果。
