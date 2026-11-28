@@ -1,6 +1,6 @@
-# embody-ai
+# eai2026-so101-project
 
-Course project for Embodied AI 2026, Track 1 (LeRobot SO-101).
+Course final project for Embodied AI 2026, Track 1 (LeRobot SO-101).
 
 **Topic (tentative):** closed-loop VLM planning with verifiable subgoals for
 long-horizon manipulation. A hosted VLM plans and checks subgoals; a
