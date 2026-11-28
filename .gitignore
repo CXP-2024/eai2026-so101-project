@@ -1,0 +1,43 @@
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# LaTeX build output
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+midterm_report/*.pdf
+midterm_report/neurips_2026.sty
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Data, runs, checkpoints (too large for git)
+data/
+datasets/
+outputs/
+runs/
+wandb/
+checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+
+# Course materials (not ours to redistribute)
+course_materials/
+
+# Secrets (VLM API keys etc.)
+.env
+*.key
