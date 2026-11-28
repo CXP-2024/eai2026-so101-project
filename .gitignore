@@ -35,9 +35,6 @@ checkpoints/
 *.pth
 *.safetensors
 
-# 课程材料（不能公开再分发）
-course_materials/
-
 # 密钥（VLM API key 等）
 .env
 *.key

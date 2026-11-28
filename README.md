@@ -10,8 +10,10 @@ Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
 
 | 路径 | 内容 |
 |---|---|
+| [`CHECKLIST.md`](CHECKLIST.md) | 课程要求核对清单：时间节点、各报告要求、任务定义、评分细则、真机参数 |
 | [`PLAN.md`](PLAN.md) | 暂定计划：评分结构、任务设计、方法、对照实验、时间线、待问助教的问题 |
 | [`midterm_report/main.tex`](midterm_report/main.tex) | 中期报告草稿（英文，NeurIPS 2026 模板，12/2 截止） |
+| [`course_materials/`](course_materials/) | 课程原件：项目公告、Track 1 真机细节、中期要求截图、参考脚本和 SO-101 模型 |
 
 计划中、尚未开始：Lift / Stack / Sort 仿真环境、脚本专家、策略训练、VLM planner。
 
@@ -26,4 +28,4 @@ Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
 
 文档用中文，只有要提交的报告（`midterm_report/` 以及之后的期末报告）用英文。
 
-课程讲义和参考脚本不放进本仓库。
+`course_materials/` 里的项目公告屏蔽了组队报名表链接和助教联系方式，其余与原件一致，详见 [`course_materials/README.md`](course_materials/README.md)。

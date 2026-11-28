@@ -1,6 +1,6 @@
 # 暂定计划（2026-11-28，未定稿）
 
-Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
+Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。课程原始要求见 [`CHECKLIST.md`](CHECKLIST.md) 和 [`course_materials/`](course_materials/)。
 
 ## 1. 选题
 
@@ -104,7 +104,7 @@ Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
 
 1. **真机评测主机能否联网调用 VLM API？**（高层 planner 走 API，这条最关键）不能的话需要改成本地小模型。
 2. 官方 LeRobot 数据集的下载地址、关节单位（归一化还是角度）和采集频率。
-3. `dummy_eval.py` 里双臂模式的 `state` 是 6 维还是 12 维（注释看起来写反了）。
+3. `dummy_eval.py` 里双臂模式的 `state` 是 6 维还是 12 维（注释看起来写反了）；必须实现的函数叫 `get_actions`（讲义）还是 `get_action`（示例代码）。
 4. 自选任务上真机拿 bonus：怎么审批，用课程积木能不能算“提交实物”。
 
 ## 10. 风险
