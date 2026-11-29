@@ -28,7 +28,7 @@ def run_task_eval(
     task: str,
     num_episodes: int = 20,
     seed_start: int = 0,
-    jaw_pinch_offset: float = 0.008,
+    jaw_pinch_offset: float = 0.023,
     save_video_seeds: Sequence[int] = (0,),
     out_dir: Path = Path("outputs/eval"),
     rt_spp: int = 4,

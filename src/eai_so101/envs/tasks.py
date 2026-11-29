@@ -240,4 +240,15 @@ def make_env(task: str, **kwargs: Any) -> SO101TabletopBaseEnv:
         return StackEnv(**kwargs)
     if task_l == "sort":
         return SortEnv(**kwargs)
-    raise ValueError(f"Unknown task '{task}'. Choose from: lift, stack, sort.")
+    if task_l in ("longsort_l1", "l1"):
+        from eai_so101.envs.longsort import LongSortL1Env
+        return LongSortL1Env(**kwargs)
+    if task_l in ("longsort_l2", "l2"):
+        from eai_so101.envs.longsort import LongSortL2Env
+        return LongSortL2Env(**kwargs)
+    if task_l in ("longsort_l3", "l3"):
+        from eai_so101.envs.longsort import LongSortL3Env
+        return LongSortL3Env(**kwargs)
+    raise ValueError(
+        f"Unknown task '{task}'. Choose from: lift, stack, sort, longsort_l1, longsort_l2, longsort_l3."
+    )

@@ -20,6 +20,7 @@ midterm_report/neurips_2026.sty
 __pycache__/
 *.py[cod]
 .venv/
+.venv_smolvla/
 venv/
 *.egg-info/
 
@@ -30,6 +31,7 @@ outputs/
 runs/
 wandb/
 checkpoints/
+.cache/
 *.ckpt
 *.pt
 *.pth

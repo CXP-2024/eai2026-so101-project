@@ -463,4 +463,9 @@ def make_scripted_expert(task: str, env: SO101TabletopBaseEnv, **kwargs: Any) ->
         return StackScriptedExpert(env, **kwargs)
     if t == "sort":
         return SortScriptedExpert(env, **kwargs)
-    raise ValueError(f"Unknown task '{task}'. Choose from: lift, stack, sort.")
+    if t in ("longsort_l1", "l1", "longsort_l2", "l2", "longsort_l3", "l3"):
+        from eai_so101.experts.longsort_expert import LongSortScriptedExpert
+        return LongSortScriptedExpert(env, **kwargs)
+    raise ValueError(
+        f"Unknown task '{task}'. Choose from: lift, stack, sort, longsort_l1, longsort_l2, longsort_l3."
+    )
