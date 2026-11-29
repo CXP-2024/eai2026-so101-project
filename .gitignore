@@ -13,8 +13,6 @@
 *.fdb_latexmk
 *.synctex.gz
 *.toc
-midterm_report/*.pdf
-midterm_report/neurips_2026.sty
 
 # Python
 __pycache__/
