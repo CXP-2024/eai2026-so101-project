@@ -43,8 +43,9 @@ RGB images, prompt, and proprioception to SO-101 target joint positions;
 (ii)~\textbf{Self-defined task}---\emph{LongSort}, instruction-conditioned
 long-horizon dual-arm rearrangement solved by a VLM that plans \emph{and
 verifies} subgoals paired with a language-conditioned VLA executor.
-\textbf{Roles:} Changxun Pan (simulation, scripted expert \& data, policy learning, VLM pipeline);
-\todo{Members 2--5} (real-robot interface \& testing, neural VLA scaling, literature review, presentation \& writing).
+\textbf{Collaboration:} All team members work collaboratively across simulation,
+data collection, policy learning, VLM planning, real-robot testing, and writing,
+with specific module ownership adjusted flexibly as downstream experiments progress.
 
 % ---------------------------------------------------------------------
 \section{Technical Progress}
@@ -139,8 +140,8 @@ benchmarks~\cite{calvin,libero}.
 Dates & Owner & Milestone\\
 \midrule
 11/28--12/02 & all & Sim envs, 640-ep data, Track~1 ACT (98/82/58\%) \& SmolVLA, VLM planner/verifier \& L1--L3 prototype (done)\\
-12/03--12/13 & TBD & Scale neural \texttt{LangACT-Atomic}/SmolVLA on 280 LongSort eps; official real-data policy in \texttt{get\_action}\\
-12/14--12/20 & TBD & End-to-end neural VLM+VLA integration; on-site real-robot test (Week~14, tentative)\\
+12/03--12/13 & all & Scale neural \texttt{LangACT-Atomic}/SmolVLA on 280 LongSort eps; official real-data policy in \texttt{get\_action}\\
+12/14--12/20 & all & End-to-end neural VLM+VLA integration; on-site real-robot test (Week~14, tentative)\\
 12/21--12/27 & all & Full 50-seed neural B1--B3 vs.\ ours, ablations, failure analysis, demo videos\\
 12/28--01/06 & all & Slides/presentation (12/30) and final report, checkpoints, submission ZIP (01/06)\\
 \bottomrule
