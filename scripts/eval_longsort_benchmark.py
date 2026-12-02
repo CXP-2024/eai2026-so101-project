@@ -136,6 +136,7 @@ def _run_oracle_episode(
 
     idx = 0
     steps_in_cur = 0
+    satisfied_at: int | None = None
     frames = [obs["images"]["front"]] if save_frames else []
     terminated = False
     truncated = False
@@ -147,9 +148,22 @@ def _run_oracle_episode(
             cur = steps_sched[idx]
             min_dwell = 24 if cur.skill == "pick" else 32
             max_dwell = 100 if cur.skill == "pick" else 125
-            if (steps_in_cur >= min_dwell and check_atomic_subgoal(base_env, cur)) or (steps_in_cur >= max_dwell):
+            if satisfied_at is None and steps_in_cur >= min_dwell and check_atomic_subgoal(base_env, cur):
+                satisfied_at = steps_in_cur
+            should_advance = steps_in_cur >= max_dwell
+            if satisfied_at is not None:
+                if cur.skill == "pick":
+                    should_advance = True
+                else:
+                    arm_key = "left_arm" if cur.arm == "left" else "right_arm"
+                    active_q = np.asarray(obs["state"][arm_key], dtype=np.float32)
+                    retracted = float(np.max(np.abs(active_q[:5] - ARM_HOME_QPOS[:5]))) < 0.15
+                    if retracted or (steps_in_cur - satisfied_at >= 24):
+                        should_advance = True
+            if should_advance:
                 idx += 1
                 steps_in_cur = 0
+                satisfied_at = None
                 executor.clear_chunk_cache()
         if idx < len(steps_sched):
             act = executor.get_step_action(obs, prompt_override=steps_sched[idx].subtask_prompt)

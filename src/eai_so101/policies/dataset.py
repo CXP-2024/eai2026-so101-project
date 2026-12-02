@@ -31,6 +31,7 @@ class EpisodeRecord:
     subtask: np.ndarray     # (T,) str
     seg_end: np.ndarray     # (T,) int64 exclusive end index of current atomic subtask
     views: dict[str, tuple[np.ndarray, np.ndarray] | np.ndarray]
+    target_norm: list[tuple[float, float] | None] | None = None
 
 
 def _compute_segment_ends(subtasks: np.ndarray) -> np.ndarray:
@@ -121,6 +122,17 @@ def _decode_view_frame(
     return rgb
 
 
+def _matches_skill_filter(subtask_str: str, skill_filter: str | None) -> bool:
+    if not skill_filter or skill_filter == "all":
+        return True
+    s = subtask_str.lower()
+    if skill_filter == "pick":
+        return ": pick " in s or s.startswith("pick ")
+    if skill_filter == "place":
+        return ": place " in s or s.startswith("place ")
+    raise ValueError(f"Unknown skill_filter: {skill_filter!r} (expected 'all', 'pick', or 'place')")
+
+
 class TrajectoryChunkDataset(Dataset):
     """Action-chunk dataset supporting single-arm (6-DoF) and unified dual-arm (12-DoF) policies."""
 
@@ -131,6 +143,8 @@ class TrajectoryChunkDataset(Dataset):
         img_hw: tuple[int, int] = (240, 320),
         unified_dual_arm: bool = False,
         atomic_subtasks: bool = False,
+        skill_filter: str | None = None,
+        visual_prompt: bool = False,
         augment: bool = True,
         max_episodes_per_dir: int | None = None,
         arm_home_qpos: np.ndarray | None = None,
@@ -139,6 +153,8 @@ class TrajectoryChunkDataset(Dataset):
         self.img_hw = img_hw
         self.unified_dual_arm = unified_dual_arm
         self.atomic_subtasks = atomic_subtasks
+        self.skill_filter = skill_filter
+        self.visual_prompt = visual_prompt
         self.augment = augment
         if arm_home_qpos is None:
             from eai_so101.constants import ARM_HOME_QPOS
@@ -160,12 +176,25 @@ class TrajectoryChunkDataset(Dataset):
             n_dir_samples = 0
             for epf in ep_files:
                 rec = _load_episode_to_ram(epf)
+                if self.visual_prompt:
+                    from eai_so101.policies.visual_prompt import parse_subtask_target_norm
+                    t_norm: list[tuple[float, float] | None] = [None] * rec.num_steps
+                    t_cur = 0
+                    while t_cur < rec.num_steps:
+                        t_end = int(rec.seg_end[t_cur])
+                        fr0 = _decode_view_frame(rec.views["front"], t_cur, (480, 640))
+                        pt = parse_subtask_target_norm(fr0, str(rec.subtask[t_cur]))
+                        for k_i in range(t_cur, t_end):
+                            t_norm[k_i] = pt
+                        t_cur = t_end
+                    rec.target_norm = t_norm
                 ep_i = len(self.episodes)
                 self.episodes.append(rec)
                 ep_to_dir.append(d_idx)
-                n_dir_samples += rec.num_steps
                 for t in range(rec.num_steps):
-                    self.index.append((ep_i, t))
+                    if _matches_skill_filter(str(rec.subtask[t]), skill_filter):
+                        self.index.append((ep_i, t))
+                        n_dir_samples += 1
             dir_sample_counts.append(n_dir_samples)
 
         if not self.episodes:
@@ -241,6 +270,14 @@ class TrajectoryChunkDataset(Dataset):
         front = _decode_view_frame(rec.views["front"], t, self.img_hw)
         if self.augment and rng is not None:
             front = self._augment_rgb(front, rng)
+        if self.visual_prompt and rec.target_norm is not None:
+            from eai_so101.policies.visual_prompt import draw_target_reticle
+            front = draw_target_reticle(
+                front,
+                rec.target_norm[t],
+                jitter_px=5.0 if self.augment else 0.0,
+                rng=rng,
+            )
 
         if self.unified_dual_arm or rec.mode == "dual_arm":
             if "left_wrist" in rec.views:

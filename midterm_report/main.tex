@@ -1,13 +1,7 @@
 % =====================================================================
-% Embodied AI 2026 中期报告（Track 1：LeRobot SO-101）
-% 截止 2026-12-02。约 1 页，最多 2 页。正文用英文。
-%
-% 准备：把官方 neurips_2026.sty 放在同一目录或同一个 Overleaf 项目里。
-% 检查该 .sty 支持的选项名（preprint/final）：不加选项会生成匿名版本，
-% 不显示作者名。
-%
-% 提交前，每个 \todo{} 都必须换成实际跑出来的数字或图；
-% 没有结果支撑的段落直接删掉。
+% Embodied AI 2026 Mid-term Written Report (Track 1: LeRobot SO-101)
+% Due: 2026-12-02. Target: ~1-2 pages (must not exceed 2 pages).
+% Before final submission, replace the remaining [TODO] author slots.
 % =====================================================================
 \documentclass{article}
 \PassOptionsToPackage{numbers, compress}{natbib}
@@ -26,131 +20,102 @@
 for Long-Horizon Manipulation on SO-101}
 
 \author{%
-  Changxun Pan (2024011323) \quad \todo{Name 2 (ID)} \quad \todo{Name 3 (ID)}\\
-  \textbf{\todo{Name 4 (ID)} \quad \todo{Name 5 (ID)}}\\
-  Track 1: LeRobot SO-101 \\
+  Changxun Pan (2024011323) \quad \todo{Name 2 (ID)}\\
+  \textbf{\todo{Name 3 (ID)} \quad \todo{Name 4 (ID)}}\\
+  Track 1: LeRobot SO-101
 }
 
 \begin{document}
 \maketitle
+\vspace{-12pt}
 
 % ---------------------------------------------------------------------
-\section{Topic and Team}
-We take Track~1 with two parts:
-(i)~\textbf{Benchmark}---Gym-style simulation of \emph{Lift}, \emph{Stack}, and
-\emph{Sort}, scripted trajectory collection, and deployable policies mapping
-RGB images, prompt, and proprioception to SO-101 target joint positions;
-(ii)~\textbf{Self-defined task}---\emph{LongSort}, instruction-conditioned
-long-horizon dual-arm rearrangement solved by a VLM that plans \emph{and
-verifies} subgoals paired with a language-conditioned VLA executor.
-\textbf{Collaboration:} All team members work collaboratively across simulation,
-data collection, policy learning, VLM planning, real-robot testing, and writing,
-with specific module ownership adjusted flexibly as downstream experiments progress.
+\section{Project Topic and Team}
+\vspace{-5pt}
+We take \textbf{Track~1 (LeRobot SO-101)} with two components:
+(i)~\textbf{Course Benchmark}---Gym-style simulation of \emph{Lift}, \emph{Stack}, and \emph{Sort}, scripted trajectory collection ($>50\%$ bar), and deployable visuomotor policies mapping RGB images, task prompt, and proprioception to 20\,Hz SO-101 target joint positions for sim and real-robot evaluation;
+(ii)~\textbf{Self-Defined Task \& Method}---\emph{LongSort}, an instruction-conditioned dual-arm benchmark targeting \emph{long horizon} (4--8 steps), \emph{dual-arm coordination}, \emph{instruction following} (unseen colour-to-zone mappings/stacking orders), and \emph{online perturbation recovery}, solved by a closed-loop VLM planner/verifier with a language-conditioned visuomotor executor.
+All four team members collaborate across simulation, data collection, policy learning, VLM planning/verification, real-robot testing, and writing.
 
+\vspace{-3pt}
 % ---------------------------------------------------------------------
-\section{Technical Progress}
-\paragraph{Simulation.}
-We built a modular Gymnasium suite in SAPIEN~3.0 reproducing the course
-tabletop: three taped zones (16.6/15.6/16.6\,cm $\times$ 16.4\,cm, 1.8\,cm
-tape), dual SO-101 arms from the official URDF at $\pm 18.1$\,cm, wrist
-cameras ($640{\times}480$, FOV$_y{=}50^\circ$), and a front camera at 40.7\,cm
-matching calibrated intrinsics and barrel distortion via OpenCV remap tables.
-Tasks expose 20\,Hz target joint control (6/12-DoF), seeded
-\texttt{reset(seed)}, \texttt{step(action)}, and stability-checked predicates
-(Table~\ref{tab:env}). Two physics fixes were critical: (i)~decomposing
-\texttt{Wrist\_Cam\_Mount} on \texttt{gripper\_link} at load time (leaving the
-URDF untouched) into flat fixed-jaw and upper-housing boxes; and (ii)~32 PhysX
-solver iterations to stop closed-loop grasp leakage into \texttt{wrist\_flex}.
+\section{Technical Progress and Implemented Methods}
+\vspace{-5pt}
+\paragraph{Track~1 Simulation and Data Collection.}
+We built a modular SAPIEN~3.0 Gymnasium suite matching the documented tabletop: three taped zones ($16.6/15.6/16.6{\times}16.4$\,cm, 1.8\,cm tape), 3.0\,cm cubes, dual SO-101 arms (official URDF, $\pm 18.1$\,cm), wrist RGB cameras ($640{\times}480$, FOV$_y{=}50^\circ$), and a front camera at 40.7\,cm matching calibrated intrinsics and barrel distortion via OpenCV remap tables (Figure~\ref{fig:results}, top).
+Tasks provide seeded \texttt{reset(seed)}, 20\,Hz target joint \texttt{step(action)} (6/12-DoF), and stability-checked predicates (Table~\ref{tab:env}).
+Two physics fixes were critical: load-time box decomposition of \texttt{Wrist\_Cam\_Mount} on \texttt{gripper\_link} (URDF untouched) and 32 PhysX solver iterations to prevent grasp leakage into \texttt{wrist\_flex}.
+Our 5-DoF Pinocchio top-down IK expert (4-fold cube symmetry, 23\,mm pinch offset, 15\,mm placement compensation) exported \textbf{640} non-privileged JPEG-packed episodes (RGB, prompt, proprioception, subtask labels) across Track~1 and \emph{LongSort} L1--L3.
 
-\begin{table}[h]\vspace{-4pt}
-\centering\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.92}
-\caption{Track~1 environments and 50-seed scripted-expert results (\texttt{seed 0--49}, 20\,Hz).}
+\begin{table}[h]\vspace{-6pt}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.86}
+\caption{Track~1 simulation environments and 50-seed scripted-expert results (\texttt{seed 0--49}, 20\,Hz).}
 \label{tab:env}
 \begin{tabular}{llllll}
 \toprule
 Task & Initial region & Success predicate & $T_{\max}$ & Expert (50 seeds) & Steps\\
 \midrule
-Lift  & red cube, right zone     & bottom $\geq$5\,cm, stable $k{=}5$ & 160 & 48/50 (96.0\%) & 71.0\\
-Stack & red + green, right zone  & $d_{xy}\leq$1.5\,cm, $\Delta z\approx$3\,cm, $k{=}10$ & 260 & 48/50 (96.0\%) & 132.0\\
+Lift  & red cube, right zone     & bottom $\geq$5.0\,cm, stable $k{=}5$ & 160 & 48/50 (96.0\%) & 71.0\\
+Stack & red + green, right zone  & $d_{xy}\leq$1.5\,cm, $\Delta z\approx$3.0\,cm, $k{=}10$ & 260 & 48/50 (96.0\%) & 132.0\\
 Sort  & red + green, middle zone & red right, green left, stable $k{=}10$ & 380 & 47/50 (94.0\%) & 307.0\\
 \bottomrule
 \end{tabular}
+\vspace{-6pt}
 \end{table}
 
-\paragraph{Scripted expert, data, and VLM backend.}
-Our 5-DoF Pinocchio damped-least-squares top-down IK solver uses 4-fold cube
-symmetry ($\texttt{wrist\_roll}\approx 0$ fallback near the shoulder limit)
-and a 23\,mm open-jaw pinch offset ($-15.0$\,mm gripped center) with
-15\,mm-compensated placement, exporting 640 JPEG-packed episodes across Track~1
-and \emph{LongSort}~L1--L3 with phase/subtask labels. On Paratera API,
-\texttt{DeepSeek-V4-Flash} returns HTTP~429 (no live deployments), so our
-client falls back to \textbf{GLM-4.5V} (4.37\,s/call), achieving
-\textbf{100.0\%} plan match (20/20) and \textbf{0.960} verifier F1 (0.923
-prec./1.000 rec.) over 48 grounded keyframes.
+\paragraph{Deployable Policies and Embodied Skill Agent Architecture.}
+To fit the course host's \textbf{RTX~4070 8\,GB VRAM} budget, we run lightweight spatial-token ACT policies locally (163--256\,MB VRAM, $<1$\,ms/step; vs.\ SmolVLA 1,554\,MB) behind \texttt{get\_action}, and offload high-level reasoning to a cloud VLM (\textbf{GLM-4.5V}, 0 local VRAM).
+\emph{LongSort} spans \textbf{L1} (2 cubes, 4 steps, bidirectional sort), \textbf{L2} (4 cubes, 8 steps, unseen mappings), \textbf{L3} (sort + unseen stacking order), and \textbf{Drop-Recovery} (mid-air drop).
+Reframing hierarchical manipulation~\cite{saycan,innermonologue,hirobot,pi05} as an \textbf{Embodied Skill Agent}, our VLM grounds 2D target boxes (1.74\,s) and invokes two spatially parameterized neural tools---\texttt{pick(arm,xy)} and \texttt{place(arm,xy)}---via a magenta visual-prompt reticle on the front view ($\sim$550\,MB total VRAM).
+A $k{=}2$ \textbf{event-triggered monitor} returns multi-view tool observations only on proprioceptive events (grasp lift, release retract, settle, timeout) for verification, re-grounding, and retry/replan.
+We compare against \textbf{B1 (Flat VLA)}, \textbf{B2 (Oracle Switch)}, and \textbf{B3 (Open-Loop VLM)}, alongside visuomotor policies~\cite{act,dp,pi0,smolvla} and benchmarks~\cite{calvin,libero}.
 
 % ---------------------------------------------------------------------
-\section{Preliminary Results}
-Figure~\ref{fig:scene} confirms visual alignment with the real setup; our
-scripted expert hits \textbf{96.0/96.0/94.0\%} on Track~1 (Table~\ref{tab:env};
-Stack $xy$ error 4.01/3.69\,mm) and \textbf{99.3\%} (149/150, 0 IK fails) on
-30-seed \emph{LongSort}. Using only RGB, prompt, and proprioception
-(Figure~\ref{fig:bench}), deployable ACT policies clear the 50\% bar on 50
-held-out seeds: \textbf{98.0\%} \emph{Lift} (49/50, 0.82\,ms/step, 163\,MB),
-\textbf{82.0\%} \emph{Stack} (41/50, 0.73\,ms/step, 163\,MB), and
-\textbf{58.0\%} \emph{Sort} (29/50, 0.51\,ms/step, 256\,MB, $360{\times}480$,
-$k_{\mathrm{replan}}{=}32$), vs.\ 1.5k-step fine-tuned SmolVLA (1,554\,MB,
-$\sim$17\,ms/step, 20.0\% \emph{Lift}, $n{=}15$). On \emph{LongSort} ($n{=}5$
-decoupled primitives vs.\ neural B1), our closed-loop VLM achieves
-\textbf{100\%} on L1/L2-seen/L2-OOD (8.2 calls/ep) and \textbf{60\%}
-drop recovery vs.\ \textbf{0\%} for B1/B2/B3; neural \texttt{LangACT-Atomic}
-(hybrid 408-d slot+BGE encoding) fixed BGE arm-routing collapse ($0{\to}1.2/8$
-subtasks on L2-OOD) and awaits longer scaling.
+\section{Preliminary Visual and Quantitative Results}
+\vspace{-5pt}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.78\linewidth]{figures/scene_comparison.png}\\[2pt]
-\includegraphics[width=0.78\linewidth]{figures/training_and_benchmark.png}
-\vspace{-4pt}
-\caption{\textbf{Top}: real vs.\ sim cameras. \textbf{Bottom}: Track~1 training curves and eval vs.\ 50\% bar (ACT 50 seeds vs.\ SmolVLA 15 seeds).}
-\label{fig:scene}
-\label{fig:bench}
-\vspace{-8pt}
+\includegraphics[width=0.65\linewidth]{figures/scene_comparison.png}\\[1pt]
+\includegraphics[width=0.58\linewidth]{figures/benchmark_summary.png}\\[1pt]
+\includegraphics[width=0.65\linewidth]{figures/closed_loop_recovery_storyboard.png}
+\vspace{-6pt}
+\caption{\textbf{Top}: Real vs.\ distorted SAPIEN~3.0 views. \textbf{Middle}: Track~1 eval vs.\ 50\% bar (left) and \emph{LongSort} B1--B3 vs.\ Ours (right). \textbf{Bottom}: Drop-recovery storyboard ($t{=}131$ fail/replan $\to$ $t{=}198$ re-pick $\to$ $t{=}299$ verified).}
+\label{fig:results}
+\vspace{-9pt}
 \end{figure}
 
-% ---------------------------------------------------------------------
-\section{Self-Defined Task and Planned Method}
-\paragraph{LongSort \& Closed-Loop VLM Architecture.}
-\emph{LongSort} spans L1 (2 cubes, 4 steps), L2 (4 cubes, 8 steps, unseen
-colour-to-zone mappings), and L3 (sort + instructed stacking, unseen orders). A
-VLM planner emits JSON subgoals with verifiable yes/no states executed by a
-language-conditioned policy. A $k{=}2$ monitor queries the VLM only on
-proprioceptive events (4.37\,s/call; 8.2 vs.\ 31.0 calls/ep for 25-step
-polling), triggering retries/re-planning behind \texttt{get\_action}. Zone
-overlays add +31.0\,pts offline F1 ($0.650\to0.960$); dropping wrist views cuts
-L2-OOD closed-loop success from 100\% to 0\%. Related work covers hierarchical
-VLM/VLA~\cite{saycan,innermonologue,hirobot,pi05}, visuomotor
-policies~\cite{act,dp,pi0,smolvla}, and long-horizon
-benchmarks~\cite{calvin,libero}.
+\paragraph{Track~1 Benchmark.}
+Our scripted expert achieves \textbf{96.0\% / 96.0\% / 94.0\%} on Track~1 (Table~\ref{tab:env}) and \textbf{99.3\%} (149/150, 0 IK failures) on 30-seed \emph{LongSort} L1--L3.
+Using strictly RGB, prompt, and proprioception (Figure~\ref{fig:results}, middle-left), deployable ACT policies clear the 50\% full-credit bar on 50 held-out seeds: \textbf{98.0\%} \emph{Lift} (49/50, 0.82\,ms/step, 163\,MB VRAM), \textbf{82.0\%} \emph{Stack} (41/50, 0.73\,ms/step, 163\,MB VRAM), and \textbf{58.0\%} \emph{Sort} (29/50, 0.51\,ms/step, 256\,MB VRAM, $360{\times}480$, $k_{\mathrm{replan}}{=}32$), outperforming 1.5k-step fine-tuned SmolVLA (20.0\%/0\%/0\%, $n{=}15$, $\sim$17\,ms/step, 1,554\,MB VRAM).
 
+\vspace{-3pt}
+\paragraph{LongSort Closed-Loop Benchmark and Pure-Neural Skill Agent.}
+Offline over 48 keyframes, our VLM hits \textbf{100.0\%} plan match (20/20) and \textbf{0.960} verifier F1 (robot-frame zone overlays add \textbf{+31.0\,pts}, $0.650{\to}0.960$).
+In primitive-isolated closed-loop eval ($n{=}5$; Figure~\ref{fig:results}, middle-right), perspective-parallax prompting and hysteresis gripper-edge detection lift Ours to \textbf{100\%} on L1/L2-seen/L2-OOD/L3-OOD ($+80$\,pts), \textbf{80\%} on L3-seen (4/5), and \textbf{80\%} on Drop-Recovery (4/5, 6.0 calls/ep; Figure~\ref{fig:results}, bottom) where B1/B2/B3 all score \textbf{0\%}; event triggers cut L2-OOD calls by 73.5\% (8.2 vs.\ 31.0 for 25-step polling, 0\% success), and dropping wrist views cuts L2-OOD from 100\% to \textbf{0\%}.
+\emph{Pure-neural Skill Agent:} Whereas text-only unified/MoE \texttt{LangACT} ($360{\times}480$, $d{=}384$) scored \textbf{0/5} ($0.0/8$) on L2-OOD, our visual-prompted \texttt{EmbodiedSkillAgent} (zero primitives, live \texttt{GLM-4.5V} 2D grounding + \texttt{pick}/\texttt{place} ACT tools) achieves \textbf{40.0\%} full 8-step OOD success (\textbf{2/5} complete 8/8, mean \textbf{5.60/8}, 11--13 calls via live re-ground+retry), doubling Oracle-switched VP-MoE (20.0\%).
+
+\vspace{-4pt}
 % ---------------------------------------------------------------------
-\section{Timeline}
-\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.92}
-\begin{tabular}{llp{9.5cm}}
+\section{Timeline for Remaining Work}
+\vspace{-5pt}
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.86}
+\begin{tabular}{lp{11.7cm}}
 \toprule
-Dates & Owner & Milestone\\
+Dates & Remaining Milestones and Deliverables\\
 \midrule
-11/28--12/02 & all & Sim envs, 640-ep data, Track~1 ACT (98/82/58\%) \& SmolVLA, VLM planner/verifier \& L1--L3 prototype (done)\\
-12/03--12/13 & all & Scale neural \texttt{LangACT-Atomic}/SmolVLA on 280 LongSort eps; official real-data policy in \texttt{get\_action}\\
-12/14--12/20 & all & End-to-end neural VLM+VLA integration; on-site real-robot test (Week~14, tentative)\\
-12/21--12/27 & all & Full 50-seed neural B1--B3 vs.\ ours, ablations, failure analysis, demo videos\\
-12/28--01/06 & all & Slides/presentation (12/30) and final report, checkpoints, submission ZIP (01/06)\\
+12/03--12/13 & Expand \emph{LongSort} data (280$\to$880 eps) to fix left-arm boundary retries in \texttt{EmbodiedSkillAgent}; train real-robot ACT on staged official 250-ep LeRobot dataset (30\,fps) \& verify \texttt{get\_action}\\
+12/14--12/20 & Extend \texttt{EmbodiedSkillAgent} to pure-neural L3 \& Drop-Recovery; on-site real-robot test (Week~14, tentative) \& assess optional \emph{LongSort} real-robot deployment\\
+12/21--12/27 & Full 50-seed neural B1--B3 vs.\ Ours eval, ablations (visual prompting, VLM undistortion $\alpha{=}0.5$), failure analysis, demo videos\\
+12/28--01/06 & In-class presentation slides \& demos (12/30); final report, checkpoints, configs, run guide, ZIP (01/06)\\
 \bottomrule
 \end{tabular}
 \end{center}
-\vspace{-6pt}
+\vspace{-8pt}
+
 \scriptsize\setlength{\parskip}{0pt}
 \begin{thebibliography}{10}
-\setlength{\itemsep}{-1pt}\setlength{\parskip}{0pt}
+\setlength{\itemsep}{-1.5pt}\setlength{\parskip}{0pt}
 \bibitem{saycan} M.~Ahn et al. Do as I can, not as I say: Grounding language in robotic affordances. \emph{CoRL}, 2022.
 \bibitem{innermonologue} W.~Huang et al. Inner Monologue: Embodied reasoning through planning with language models. \emph{CoRL}, 2022.
 \bibitem{hirobot} L.~X.~Shi et al. Hi Robot: Open-ended instruction following with hierarchical VLA models. \emph{arXiv:2502.19417}, 2025.
@@ -158,7 +123,7 @@ Dates & Owner & Milestone\\
 \bibitem{act} T.~Z.~Zhao et al. Learning fine-grained bimanual manipulation with low-cost hardware. \emph{RSS}, 2023.
 \bibitem{dp} C.~Chi et al. Diffusion Policy: Visuomotor policy learning via action diffusion. \emph{RSS}, 2023.
 \bibitem{pi0} K.~Black et al. $\pi_0$: A vision-language-action flow model for general robot control. \emph{arXiv:2410.24164}, 2024.
-\bibitem{smolvla} M.~Shukor et al. SmolVLA: A vision-language-action model for affordable and efficient robotics. \emph{arXiv:2506.01844}, 2025.
+\bibitem{smolvla} M.~Shukor et al. SmolVLA: A vision-language-action model for affordable and efficient robotics. \emph{arXiv:2506.18444}, 2025.
 \bibitem{calvin} O.~Mees et al. CALVIN: A benchmark for language-conditioned policy learning for long-horizon manipulation. \emph{RA-L}, 2022.
 \bibitem{libero} B.~Liu et al. LIBERO: Benchmarking knowledge transfer for lifelong robot learning. \emph{NeurIPS}, 2023.
 \end{thebibliography}

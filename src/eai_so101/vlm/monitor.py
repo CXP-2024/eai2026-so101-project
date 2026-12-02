@@ -69,6 +69,8 @@ class EventTriggeredMonitor:
         self.steps_in_subgoal = 0
         self.retries_on_current = 0
         self._checked_this_attempt_at: int = -999
+        self._was_open = False
+        self._was_closed = False
         self._saw_close_event = False
         self._steps_since_close = 0
         self._saw_open_event = False
@@ -142,8 +144,12 @@ class EventTriggeredMonitor:
         if len(self._q_history) >= 2:
             g_prev = float(self._q_history[-2][5])
             if step.skill == "pick":
-                # Detect gripper closing edge; wait ~22 steps so arm finishes lifting before check
-                if not self._saw_close_event and g_prev > 0.35 and g_curr <= 0.32:
+                # Hysteresis gripper closing edge only after arm has left home (>=25 steps)
+                if self.steps_in_subgoal >= 12 and g_curr >= 0.40:
+                    self._was_open = True
+                if self.steps_in_subgoal >= 25 and not self._saw_close_event and (
+                    (self._was_open and g_curr <= 0.33) or (g_prev > 0.35 and g_curr <= 0.32)
+                ):
                     self._saw_close_event = True
                     self._steps_since_close = 0
                 if self._saw_close_event:
@@ -156,8 +162,12 @@ class EventTriggeredMonitor:
                     if (self._steps_since_close >= 22 and settled) or self._steps_since_close >= 32:
                         return "gripper_close_lift"
             else:
-                # Place skills: detect gripper opening edge; wait ~18 steps so arm retreats upward
-                if not self._saw_open_event and g_prev < 0.38 and g_curr >= 0.45:
+                # Place skills: hysteresis gripper opening edge only after arm has approached target (>=25 steps)
+                if self.steps_in_subgoal >= 12 and g_curr <= 0.34:
+                    self._was_closed = True
+                if self.steps_in_subgoal >= 25 and not self._saw_open_event and (
+                    (self._was_closed and g_curr >= 0.42) or (g_prev < 0.38 and g_curr >= 0.45)
+                ):
                     self._saw_open_event = True
                     self._steps_since_open = 0
                 if self._saw_open_event:
@@ -166,11 +176,19 @@ class EventTriggeredMonitor:
                     if len(self._q_history) >= 5:
                         vel = float(np.max(np.abs(self._q_history[-1][:5] - self._q_history[-4][:5])))
                         settled = vel < 0.020
-                    if (self._steps_since_open >= 18 and settled) or self._steps_since_open >= 30:
+                    min_retreat = 24 if step.skill == "place_on" else 18
+                    max_retreat = 36 if step.skill == "place_on" else 30
+                    if (self._steps_since_open >= min_retreat and settled) or self._steps_since_open >= max_retreat:
                         return "gripper_open_retreat"
 
-        # Settled fallback without explicit edge detection (e.g. already closed or already open)
-        if self.steps_in_subgoal >= 55 and len(self._q_history) >= 6:
+        # Settled fallback only when no gripper close/open transition is already in progress
+        settled_min_steps = 72 if step.skill == "pick" else 88
+        if (
+            not self._saw_close_event
+            and not self._saw_open_event
+            and self.steps_in_subgoal >= settled_min_steps
+            and len(self._q_history) >= 6
+        ):
             vel = float(np.max(np.abs(self._q_history[-1] - self._q_history[-6])))
             if vel < 0.008 and self._checked_this_attempt_at < 0:
                 return "arm_settled"

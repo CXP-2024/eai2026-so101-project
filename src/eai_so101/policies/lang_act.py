@@ -191,6 +191,7 @@ class LangACTConfig:
     kl_weight: float = 5.0
     gripper_loss_weight: float = 2.5
     pretrained_backbone: bool = True
+    visual_prompt: bool = False
 
 
 class LangACTPolicy(nn.Module):
@@ -406,17 +407,37 @@ class LangACTPolicyRunner:
         self._chunk_cursor = 0
         self._history_preds.clear()
 
-    def _preprocess(self, obs: dict[str, Any], prompt_override: str | None = None):
+    def _preprocess(
+        self,
+        obs: dict[str, Any],
+        prompt_override: str | None = None,
+        target_norm: tuple[float, float] | None = None,
+    ):
+        prompt = prompt_override if prompt_override is not None else str(obs.get("prompt", ""))
+        if prompt != self._last_prompt:
+            self.clear_chunk_cache()
+            self._last_prompt = prompt
+            self._cached_target_norm = None
+
         imgs = obs["images"]
-        lw = imgs.get("left_wrist", np.zeros_like(imgs["front"]))
-        rw = imgs.get("right_wrist", imgs.get("wrist", np.zeros_like(imgs["front"])))
-        raw_views = [imgs["front"], lw, rw]
+        front = imgs["front"]
+        lw = imgs.get("left_wrist", np.zeros_like(front))
+        rw = imgs.get("right_wrist", imgs.get("wrist", np.zeros_like(front)))
+        raw_views = [front, lw, rw]
         resized = [
             cv2.resize(rgb, (self.cfg.img_w, self.cfg.img_h), interpolation=cv2.INTER_AREA)
             if (rgb.shape[0] != self.cfg.img_h or rgb.shape[1] != self.cfg.img_w)
             else rgb
             for rgb in raw_views
         ]
+        if getattr(self.cfg, "visual_prompt", False):
+            from eai_so101.policies.visual_prompt import draw_target_reticle, parse_subtask_target_norm
+            if target_norm is not None:
+                self._cached_target_norm = target_norm
+            elif getattr(self, "_cached_target_norm", None) is None:
+                self._cached_target_norm = parse_subtask_target_norm(front, prompt)
+            resized[0] = draw_target_reticle(resized[0], self._cached_target_norm)
+
         img_t = torch.from_numpy(np.stack(resized, axis=0)).permute(0, 3, 1, 2).float().unsqueeze(0).to(self.device) / 255.0
 
         st = obs["state"]
@@ -427,29 +448,35 @@ class LangACTPolicyRunner:
             s_vec = arm if arm.shape[0] == 12 else np.concatenate([arm, arm], axis=-1)
         s_norm = (s_vec - self.state_mean) / self.state_std
         s_t = torch.from_numpy(s_norm).unsqueeze(0).to(self.device)
-
-        prompt = prompt_override if prompt_override is not None else str(obs.get("prompt", ""))
-        if prompt != self._last_prompt:
-            self.clear_chunk_cache()
-            self._last_prompt = prompt
         text_t = self.text_encoder.encode([prompt], self.device)
         return img_t, s_t, text_t
 
     @torch.inference_mode()
-    def predict_chunk(self, obs: dict[str, Any], prompt_override: str | None = None) -> np.ndarray:
-        img_t, s_t, text_t = self._preprocess(obs, prompt_override=prompt_override)
+    def predict_chunk(
+        self,
+        obs: dict[str, Any],
+        prompt_override: str | None = None,
+        target_norm: tuple[float, float] | None = None,
+    ) -> np.ndarray:
+        img_t, s_t, text_t = self._preprocess(obs, prompt_override=prompt_override, target_norm=target_norm)
         with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
             pred_norm, _, _ = self.model(img_t, s_t, text_t, actions=None, is_pad=None)
         return pred_norm[0].float().cpu().numpy() * self.action_std + self.action_mean
 
-    def get_step_action(self, obs: dict[str, Any], prompt_override: str | None = None) -> np.ndarray:
+    def get_step_action(
+        self,
+        obs: dict[str, Any],
+        prompt_override: str | None = None,
+        target_norm: tuple[float, float] | None = None,
+    ) -> np.ndarray:
         prompt = prompt_override if prompt_override is not None else str(obs.get("prompt", ""))
         if prompt != self._last_prompt:
             self.clear_chunk_cache()
             self._last_prompt = prompt
+            self._cached_target_norm = None
 
         if self.temporal_ensemble:
-            chunk = self.predict_chunk(obs, prompt_override=prompt)
+            chunk = self.predict_chunk(obs, prompt_override=prompt, target_norm=target_norm)
             self._history_preds.append((self._step_t, chunk))
             cutoff = self._step_t - self.cfg.chunk_size + 1
             self._history_preds = [(t0, c) for (t0, c) in self._history_preds if t0 >= cutoff]
@@ -465,7 +492,7 @@ class LangACTPolicyRunner:
             return (num / max(den, 1e-8)).astype(np.float32)
 
         if self._cached_chunk is None or self._chunk_cursor >= min(self.replan_every, len(self._cached_chunk)):
-            self._cached_chunk = self.predict_chunk(obs, prompt_override=prompt)
+            self._cached_chunk = self.predict_chunk(obs, prompt_override=prompt, target_norm=target_norm)
             self._chunk_cursor = 0
         act = self._cached_chunk[self._chunk_cursor].copy()
         self._chunk_cursor += 1
@@ -478,3 +505,47 @@ class LangACTPolicyRunner:
             return chunk[:horizon].astype(np.float32)
         pad = np.repeat(chunk[-1:], horizon - len(chunk), axis=0)
         return np.concatenate([chunk, pad], axis=0).astype(np.float32)
+
+
+class MoELangACTRunner:
+    """Skill-routed Mixture-of-Experts runner pairing specialized Pick and Place ACT policies."""
+
+    def __init__(
+        self,
+        pick_ckpt: str | Path,
+        place_ckpt: str | Path,
+        device: str = "cuda",
+        replan_every: int = 32,
+        text_encoder: TextEncoderCache | None = None,
+    ) -> None:
+        shared_enc = text_encoder or TextEncoderCache(device=device)
+        self.pick_runner = LangACTPolicyRunner(
+            pick_ckpt, device=device, replan_every=replan_every, text_encoder=shared_enc
+        )
+        self.place_runner = LangACTPolicyRunner(
+            place_ckpt, device=device, replan_every=replan_every, text_encoder=shared_enc
+        )
+        self._active_skill: str | None = None
+
+    def _select(self, obs: dict[str, Any], prompt_override: str | None = None) -> LangACTPolicyRunner:
+        prompt = (prompt_override if prompt_override is not None else str(obs.get("prompt", ""))).lower()
+        skill = "pick" if (": pick " in prompt or prompt.startswith("pick ")) else "place"
+        if skill != self._active_skill:
+            self.clear_chunk_cache()
+            self._active_skill = skill
+        return self.pick_runner if skill == "pick" else self.place_runner
+
+    def reset(self) -> None:
+        self.pick_runner.reset()
+        self.place_runner.reset()
+        self._active_skill = None
+
+    def clear_chunk_cache(self) -> None:
+        self.pick_runner.clear_chunk_cache()
+        self.place_runner.clear_chunk_cache()
+
+    def get_step_action(self, obs: dict[str, Any], prompt_override: str | None = None) -> np.ndarray:
+        return self._select(obs, prompt_override).get_step_action(obs, prompt_override=prompt_override)
+
+    def get_action(self, obs: dict[str, Any], horizon: int = 16, prompt_override: str | None = None) -> np.ndarray:
+        return self._select(obs, prompt_override).get_action(obs, horizon=horizon, prompt_override=prompt_override)

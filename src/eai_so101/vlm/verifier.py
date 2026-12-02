@@ -61,8 +61,9 @@ VERIFICATION RULES:
   - If still held in midair, `satisfied=false`, `failure_mode="in_progress"` or `"dropped"`.
   - If resting in the wrong zone, `satisfied=false`, `failure_mode="wrong_zone"`.
 - For `place_on`:
-  - The target cube MUST be visibly stacked centered on top of the base cube in the target zone (not side-by-side on the table), AND the active gripper must NOT still be holding it (gripper open >=0.42 rad OR parked empty clear of the cube).
-  - If beside the base cube or tilted/fallen, `satisfied=false`, `failure_mode="misaligned_stack"`.
+  - CAMERA GEOMETRY NOTE: The overhead front camera sits above the middle zone with wide-angle perspective. When a cube is cleanly stacked ON TOP of a base cube in the left or right zone, radial perspective parallax makes the upper cube appear slightly shifted outward and partially overlapping/occluding the base cube's top face (with the base cube's lower/side face still visible underneath).
+  - Answer `satisfied=true` if the target cube is visibly resting on/overlapping the base cube as a vertical two-cube stack in the target zone (no gap of white tabletop between them, upper cube overlapping the base cube's footprint, and the active gripper is open >=0.42 rad or parked empty <=0.13 rad clear of the stack).
+  - Answer `satisfied=false`, `failure_mode="misaligned_stack"` ONLY if the two cubes are clearly separated on the tabletop with white table visible between them, or the upper cube has toppled off onto the table, or is in the wrong zone.
 
 Return ONLY valid JSON:
 {

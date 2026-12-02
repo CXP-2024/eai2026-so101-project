@@ -23,7 +23,7 @@ venv/
 *.egg-info/
 
 # 数据、实验记录、checkpoint（太大，不进 git）
-data/
+/data/
 datasets/
 outputs/
 runs/

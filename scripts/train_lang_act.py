@@ -17,12 +17,20 @@ from eai_so101.policies.lang_act import LangACTConfig, LangACTPolicy, TextEncode
 
 def main(
     mode: str = "atomic",  # "atomic" | "flat"
+    skill_filter: str = "all",  # "all" | "pick" | "place"
+    visual_prompt: bool = False,
     data_root: str = "data/sim_trajectories",
     dirs: tuple[str, ...] = ("longsort_l1_train", "longsort_l2_train", "longsort_l3_train"),
     out_dir: str | None = None,
     steps: int = 22000,
     batch_size: int = 64,
     chunk_size: int = 24,
+    img_h: int = 240,
+    img_w: int = 320,
+    d_model: int = 256,
+    dim_feedforward: int = 1024,
+    num_encoder_layers: int = 4,
+    num_decoder_layers: int = 4,
     lr: float = 1e-4,
     backbone_lr: float = 1.5e-5,
     kl_weight: float = 5.0,
@@ -50,9 +58,11 @@ def main(
     dataset = TrajectoryChunkDataset(
         task_dirs=task_dirs,
         chunk_size=chunk_size,
-        img_hw=(240, 320),
+        img_hw=(img_h, img_w),
         unified_dual_arm=True,
         atomic_subtasks=atomic_subtasks,
+        skill_filter=None if skill_filter == "all" else skill_filter,
+        visual_prompt=visual_prompt,
         augment=True,
     )
 
@@ -75,10 +85,17 @@ def main(
         action_dim=12,
         num_cams=3,
         chunk_size=chunk_size,
+        img_h=img_h,
+        img_w=img_w,
+        d_model=d_model,
+        dim_feedforward=dim_feedforward,
+        num_encoder_layers=num_encoder_layers,
+        num_decoder_layers=num_decoder_layers,
         text_dim=text_enc.embed_dim,
         text_model_name=text_model,
         kl_weight=kl_weight,
         pretrained_backbone=True,
+        visual_prompt=visual_prompt,
     )
     model = LangACTPolicy(cfg).to(device)
 
