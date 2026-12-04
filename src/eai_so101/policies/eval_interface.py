@@ -2,25 +2,146 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
+import cv2
 import numpy as np
+import torch
 
 
 @dataclass
 class DeployPolicyConfig:
     policy_type: Literal["single_arm", "dual_arm"] = "single_arm"
-    backend: Literal["act", "lang_act", "hierarchical_vlm", "skill_agent"] = "act"
+    backend: Literal["act", "lang_act", "hierarchical_vlm", "skill_agent", "real_act"] = "act"
     checkpoint_path: str = ""
     pick_checkpoint_path: str = ""
     place_checkpoint_path: str = ""
+    real_checkpoints: dict[str, str] = field(default_factory=dict)
     action_horizon: int = 16
     replan_every: int = 8
     temporal_ensemble: bool = False
-    vlm_model: str = "DeepSeek-V4-Flash"
+    vlm_model: str = "GLM-4.5V"
     async_verify: bool = True
     device: str = "cuda"
+
+
+class RealACTPolicyRunner:
+    """Native 30 Hz real-robot runner for `train_real_act.py` checkpoints (6-DoF or 12-DoF).
+
+    Accepts either nested `{"images": {...}, "state": {...}, "prompt": ...}` or flat LeRobot keys
+    `{"observation.images.front": ..., "observation.state": ..., "task": ...}`. When `real_checkpoints`
+    maps task names (`lift`/`stack`/`sort`) to checkpoints, automatically routes by prompt.
+    """
+
+    def __init__(
+        self,
+        checkpoint_path: str = "",
+        real_checkpoints: dict[str, str] | None = None,
+        device: str = "cuda",
+    ) -> None:
+        from eai_so101.policies.lang_act import LangACTConfig, LangACTPolicy, TextEncoderCache
+
+        self.device = torch.device(device if torch.cuda.is_available() else "cpu")
+        self._ckpt_map: dict[str, str] = dict(real_checkpoints or {})
+        if checkpoint_path and "default" not in self._ckpt_map:
+            self._ckpt_map["default"] = checkpoint_path
+        if not self._ckpt_map:
+            raise ValueError("RealACTPolicyRunner requires `checkpoint_path` or `real_checkpoints`")
+
+        self._models: dict[str, tuple[LangACTPolicy, dict[str, np.ndarray], LangACTConfig]] = {}
+        self._text_enc: TextEncoderCache | None = None
+        for key, path in self._ckpt_map.items():
+            ckpt = torch.load(Path(path), map_location=self.device, weights_only=False)
+            cfg = LangACTConfig(**ckpt["config"])
+            model = LangACTPolicy(cfg).to(self.device)
+            model.load_state_dict(ckpt["model"], strict=True)
+            model.eval()
+            stats = {k: np.asarray(v, dtype=np.float32) for k, v in ckpt["stats"].items()}
+            self._models[key] = (model, stats, cfg)
+            if self._text_enc is None:
+                self._text_enc = TextEncoderCache(model_name=cfg.text_model_name, device=str(self.device))
+
+    def reset(self, **kwargs: Any) -> None:
+        return None
+
+    def _select_key(self, prompt: str) -> str:
+        p = prompt.lower()
+        for k in ("lift", "stack", "sort"):
+            if k in p and k in self._models:
+                return k
+        if "default" in self._models:
+            return "default"
+        return next(iter(self._models))
+
+    @staticmethod
+    def _resize_rgb(img: np.ndarray, hw: tuple[int, int]) -> np.ndarray:
+        th, tw = hw
+        arr = np.asarray(img, dtype=np.uint8)
+        if arr.shape[0] != th or arr.shape[1] != tw:
+            arr = cv2.resize(arr, (tw, th), interpolation=cv2.INTER_AREA)
+        return arr
+
+    def _extract_obs(
+        self, obs: dict[str, Any], cfg: Any
+    ) -> tuple[np.ndarray, np.ndarray, str]:
+        prompt = str(obs.get("prompt") or obs.get("task") or "")
+        hw = (int(cfg.img_h), int(cfg.img_w))
+
+        if "images" in obs and isinstance(obs["images"], dict):
+            im = obs["images"]
+            front = self._resize_rgb(im["front"], hw)
+            if cfg.num_cams == 3:
+                lw = self._resize_rgb(im["left_wrist"], hw)
+                rw = self._resize_rgb(im["right_wrist"], hw)
+                imgs = np.stack([front, lw, rw], axis=0)
+            else:
+                wr = self._resize_rgb(im.get("wrist", im.get("right_wrist")), hw)
+                imgs = np.stack([front, wr], axis=0)
+        else:
+            front = self._resize_rgb(obs["observation.images.front"], hw)
+            if cfg.num_cams == 3:
+                lw = self._resize_rgb(obs["observation.images.left_wrist"], hw)
+                rw = self._resize_rgb(obs["observation.images.right_wrist"], hw)
+                imgs = np.stack([front, lw, rw], axis=0)
+            else:
+                wr = self._resize_rgb(obs.get("observation.images.wrist", obs.get("observation.images.right_wrist")), hw)
+                imgs = np.stack([front, wr], axis=0)
+
+        if "observation.state" in obs:
+            state = np.asarray(obs["observation.state"], dtype=np.float32).reshape(-1)
+        elif isinstance(obs.get("state"), dict):
+            st = obs["state"]
+            if cfg.state_dim == 12:
+                state = np.concatenate([st["left_arm"], st["right_arm"]], axis=-1).astype(np.float32)
+            else:
+                state = np.asarray(st.get("right_arm", st.get("arm")), dtype=np.float32).reshape(-1)
+        else:
+            state = np.asarray(obs["state"], dtype=np.float32).reshape(-1)
+
+        return imgs, state[: cfg.state_dim], prompt
+
+    @torch.no_grad()
+    def get_action(self, observation: dict[str, Any], horizon: int = 16) -> np.ndarray:
+        prompt_hint = str(observation.get("prompt") or observation.get("task") or "")
+        key = self._select_key(prompt_hint)
+        model, stats, cfg = self._models[key]
+        imgs, state, prompt = self._extract_obs(observation, cfg)
+
+        imgs_t = torch.from_numpy(np.transpose(imgs, (0, 3, 1, 2)).astype(np.float32) / 255.0).unsqueeze(0).to(self.device)
+        s_norm = (state - stats["state_mean"]) / stats["state_std"]
+        s_t = torch.from_numpy(s_norm.astype(np.float32)).unsqueeze(0).to(self.device)
+        assert self._text_enc is not None
+        t_emb = self._text_enc.encode([prompt], self.device)
+
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
+            pred_norm, _, _ = model(imgs_t, s_t, t_emb)
+        pred = pred_norm[0].float().cpu().numpy() * stats["action_std"][None, :] + stats["action_mean"][None, :]
+        if horizon <= len(pred):
+            return pred[:horizon].astype(np.float32)
+        pad = np.repeat(pred[-1:], horizon - len(pred), axis=0)
+        return np.concatenate([pred, pad], axis=0).astype(np.float32)
 
 
 class DeployableSO101Policy:
@@ -48,6 +169,12 @@ class DeployableSO101Policy:
                 device=config.device,
                 replan_every=config.replan_every,
                 temporal_ensemble=config.temporal_ensemble,
+            )
+        elif config.backend == "real_act":
+            self.runner = RealACTPolicyRunner(
+                checkpoint_path=config.checkpoint_path,
+                real_checkpoints=config.real_checkpoints,
+                device=config.device,
             )
         elif config.backend == "hierarchical_vlm":
             from eai_so101.policies.hierarchical import HierarchicalVLMPolicy
