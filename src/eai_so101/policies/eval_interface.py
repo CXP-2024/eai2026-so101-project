@@ -11,8 +11,10 @@ import numpy as np
 @dataclass
 class DeployPolicyConfig:
     policy_type: Literal["single_arm", "dual_arm"] = "single_arm"
-    backend: Literal["act", "lang_act", "hierarchical_vlm"] = "act"
+    backend: Literal["act", "lang_act", "hierarchical_vlm", "skill_agent"] = "act"
     checkpoint_path: str = ""
+    pick_checkpoint_path: str = ""
+    place_checkpoint_path: str = ""
     action_horizon: int = 16
     replan_every: int = 8
     temporal_ensemble: bool = False
@@ -64,6 +66,18 @@ class DeployableSO101Policy:
                 vlm_client=client,
                 mode="ours",
                 async_verify=config.async_verify,
+            )
+        elif config.backend == "skill_agent":
+            from eai_so101.vlm.client import ParateraVLMClient
+            from eai_so101.vlm.skill_agent import EmbodiedSkillAgent
+
+            client = ParateraVLMClient(preferred_model=config.vlm_model, allow_fallback=True)
+            self.runner = EmbodiedSkillAgent.from_checkpoints(
+                pick_ckpt=config.pick_checkpoint_path or config.checkpoint_path,
+                place_ckpt=config.place_checkpoint_path or config.checkpoint_path,
+                vlm_client=client,
+                device=config.device,
+                replan_every=config.replan_every,
             )
         else:
             raise ValueError(f"Unknown backend: {config.backend}")

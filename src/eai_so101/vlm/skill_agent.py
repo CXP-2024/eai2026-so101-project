@@ -1,23 +1,32 @@
-"""Embodied Tool-Use Agent exposing `pick(arm, target_xy)` and `place(arm, target_xy)` to a cloud VLM.
+"""Embodied Tool-Use Agent orchestrating pluggable physical skills via `SkillRegistry`.
 
-Reframes long-horizon manipulation as a physical ReAct / Tool-Use Agent loop:
+Architecture:
   Observe(front, wrists, proprio)
-    -> Plan & Ground via cloud VLM (GLM-4.5V outputs 2D [x1,y1,x2,y2] target boxes)
-    -> Invoke Physical Skill Tool: `pick(arm, target_xy)` or `place(arm, target_xy)`
-       (backed by lightweight Visual-Prompted ACT models: vp_moe_pick / vp_moe_place)
+    -> Plan & Ground via cloud VLM (GLM-4.5V outputs 2D [x1,y1,x2,y2] boxes)
+    -> Dispatch `SkillCall(name, arm, target_xy)` through `SkillRegistry`
+       (with fast kinematic precondition guards before execution)
     -> Event-Triggered Tool Observation -> Verify -> Advance / Retract+Retry / Replan
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from eai_so101.constants import ARM_HOME_QPOS, GRIPPER_OPEN
-from eai_so101.policies.lang_act import LangACTPolicyRunner, TextEncoderCache
-from eai_so101.policies.visual_prompt import ZONE_NORM_CENTERS
+from eai_so101.constants import ARM_HOME_QPOS
+from eai_so101.policies.lang_act import TextEncoderCache
+from eai_so101.policies.visual_prompt import ZONE_NORM_CENTERS, draw_vlm_coordinate_grid
+from eai_so101.skills import (
+    PhysicalSkill,
+    PickSkill,
+    PlaceSkill,
+    RetractSkill,
+    SkillCall,
+    SkillRegistry,
+    SkillResult,
+)
 from eai_so101.vlm.client import ParateraVLMClient
 from eai_so101.vlm.monitor import EventTriggeredMonitor
 from eai_so101.vlm.planner import VLMPlanner
@@ -27,40 +36,76 @@ from eai_so101.vlm.verifier import VLMVerifier
 
 GROUNDING_SYSTEM_PROMPT = (
     "You are a precise 2D visual grounding module for a tabletop SO-101 robot camera. "
-    "Return each visible colored cube's bounding box [x1, y1, x2, y2] in 0-1000 normalized coordinates "
-    "(0=left/top, 1000=right/bottom). Return ONLY valid JSON."
+    "The image has a 0-1000 coordinate grid (x left->right, y top->bottom) with labeled ticks every 100 units. "
+    "Return each visible colored cube's bounding box [x1, y1, x2, y2] in 0-1000 normalized coordinates. "
+    "Return ONLY valid JSON."
+)
+
+FREE_PLACE_SYSTEM_PROMPT = (
+    "You are a precise 2D spatial grounding module for a tabletop SO-101 robot camera. "
+    "The image has a 0-1000 coordinate grid (x left->right, y top->bottom) with labeled ticks every 100 units "
+    "and zone headers (RIGHT ZONE on image-left, MIDDLE ZONE in center, LEFT ZONE on image-right). "
+    "Read the grid directly to choose a collision-free EMPTY tabletop point [x, y] matching the placement goal, "
+    "at least 80 units away from existing cubes and away from black tape borders. "
+    "Return ONLY valid JSON: {\"point\": [x, y], \"reason\": \"brief explanation\"}."
 )
 
 
-@dataclass
-class SkillCallRecord:
-    tool: str
-    arm: str
-    target_xy: tuple[float, float] | None
-    subtask: str
-    outcome: str  # "advance" | "retry" | "replan"
-    steps: int
-    event: str | None = None
-    reason: str = ""
+def build_default_skill_registry(
+    pick_ckpt: str | Path,
+    place_ckpt: str | Path,
+    device: str = "cuda",
+    replan_every: int = 32,
+    retract_steps: int = 14,
+    enforce_reachability: bool = True,
+) -> SkillRegistry:
+    """Create the default 3-skill registry: `pick`, `place` (aliased to `place_in_zone`/`place_on`), `retract`."""
+    shared_enc = TextEncoderCache(device=device)
+    registry = SkillRegistry()
+    registry.register(
+        PickSkill(
+            checkpoint_path=pick_ckpt,
+            device=device,
+            replan_every=replan_every,
+            text_encoder=shared_enc,
+            enforce_reachability=enforce_reachability,
+        )
+    )
+    registry.register(
+        PlaceSkill(
+            checkpoint_path=place_ckpt,
+            device=device,
+            replan_every=replan_every,
+            text_encoder=shared_enc,
+        ),
+        aliases=("place_in_zone", "place_on"),
+    )
+    registry.register(RetractSkill(duration_steps=retract_steps))
+    return registry
 
 
 class EmbodiedSkillAgent:
-    """Cloud VLM Agent with two spatially grounded neural manipulation tools: `pick` and `place`."""
+    """Cloud VLM Agent dispatching spatially parameterized physical skills from a `SkillRegistry`."""
 
     def __init__(
         self,
-        pick_ckpt: str,
-        place_ckpt: str,
+        registry: SkillRegistry,
         vlm_client: ParateraVLMClient,
-        replan_every: int = 32,
         window_k: int = 2,
-        retract_steps: int = 14,
         max_retries_per_step: int = 2,
-        device: str = "cuda",
+        annotate_zones: bool = True,
+        include_wrist: bool = True,
+        free_place_mode: str = "auto",
+        retract_on_retry: str = "only_when_needed",
     ) -> None:
+        self.registry = registry
         self.client = vlm_client
-        self.planner = VLMPlanner(self.client, annotate_zones=True)
-        self.verifier = VLMVerifier(self.client, annotate_zones=True, include_wrist=True)
+        self.free_place_mode = free_place_mode
+        self.retract_on_retry = retract_on_retry
+        self.planner = VLMPlanner(self.client, annotate_zones=annotate_zones)
+        self.verifier = VLMVerifier(
+            self.client, annotate_zones=annotate_zones, include_wrist=include_wrist
+        )
         self.monitor = EventTriggeredMonitor(
             verifier=self.verifier,
             window_k=window_k,
@@ -70,32 +115,56 @@ class EmbodiedSkillAgent:
             place_timeout_steps=120,
         )
 
-        # Two specialized physical skill tools sharing one lightweight text encoder
-        shared_enc = TextEncoderCache(device=device)
-        self.pick_tool = LangACTPolicyRunner(
-            pick_ckpt, device=device, replan_every=replan_every, text_encoder=shared_enc
-        )
-        self.place_tool = LangACTPolicyRunner(
-            place_ckpt, device=device, replan_every=replan_every, text_encoder=shared_enc
-        )
-        self.retract_steps = retract_steps
-
         self.plan: TaskPlan | None = None
         self.steps: list[SubgoalStep] = []
         self.step_idx: int = 0
         self.steps_in_current: int = 0
         self.completed_steps: list[SubgoalStep] = []
-        self.skill_log: list[SkillCallRecord] = []
-        self._retract_queue: list[np.ndarray] = []
+        self.skill_log: list[SkillResult] = []
+
+        self._active_skill: PhysicalSkill | None = None
+        self._active_call: SkillCall | None = None
+        self._active_step_key: tuple[int, int] | None = None
+        self._retracting: bool = False
         self._pending_replan_reason: str | None = None
         self._pending_failed_step: SubgoalStep | None = None
         self._cube_boxes_norm: dict[str, tuple[float, float]] = {}
-        self._active_target_xy: tuple[float, float] | None = None
-        self._grounded_step_key: tuple[int, int] | None = None  # (step_idx, retry_count)
 
-    def reset(self) -> None:
-        self.pick_tool.reset()
-        self.place_tool.reset()
+    @classmethod
+    def from_checkpoints(
+        cls,
+        pick_ckpt: str | Path,
+        place_ckpt: str | Path,
+        vlm_client: ParateraVLMClient,
+        device: str = "cuda",
+        replan_every: int = 32,
+        window_k: int = 2,
+        retract_steps: int = 14,
+        max_retries_per_step: int = 2,
+        enforce_reachability: bool = True,
+        free_place_mode: str = "auto",
+        retract_on_retry: str = "only_when_needed",
+    ) -> EmbodiedSkillAgent:
+        """Convenience constructor building the default Pick + Place + Retract registry."""
+        registry = build_default_skill_registry(
+            pick_ckpt=pick_ckpt,
+            place_ckpt=place_ckpt,
+            device=device,
+            replan_every=replan_every,
+            retract_steps=retract_steps,
+            enforce_reachability=enforce_reachability,
+        )
+        return cls(
+            registry=registry,
+            vlm_client=vlm_client,
+            window_k=window_k,
+            max_retries_per_step=max_retries_per_step,
+            free_place_mode=free_place_mode,
+            retract_on_retry=retract_on_retry,
+        )
+
+    def reset(self, **kwargs: Any) -> None:
+        self.registry.reset_all()
         self.monitor.reset_episode()
         self.plan = None
         self.steps = []
@@ -103,43 +172,20 @@ class EmbodiedSkillAgent:
         self.steps_in_current = 0
         self.completed_steps = []
         self.skill_log = []
-        self._retract_queue.clear()
+        self._active_skill = None
+        self._active_call = None
+        self._active_step_key = None
+        self._retracting = False
         self._pending_replan_reason = None
         self._pending_failed_step = None
         self._cube_boxes_norm = {}
-        self._active_target_xy = None
-        self._grounded_step_key = None
 
     def current_step(self) -> SubgoalStep | None:
         if 0 <= self.step_idx < len(self.steps):
             return self.steps[self.step_idx]
         return None
 
-    @staticmethod
-    def _extract_state12(obs: dict[str, Any]) -> np.ndarray:
-        st = obs["state"]
-        if "left_arm" in st and "right_arm" in st:
-            return np.concatenate([st["left_arm"], st["right_arm"]], axis=-1).astype(np.float32)
-        arm = np.asarray(st["arm"], dtype=np.float32)
-        return arm if arm.shape[0] == 12 else np.concatenate([arm, arm], axis=-1)
-
-    def _queue_retract_to_home(self, obs: dict[str, Any], arm: str) -> None:
-        q_curr = self._extract_state12(obs)
-        q_target = q_curr.copy()
-        home_pose = ARM_HOME_QPOS.astype(np.float32).copy()
-        if arm == "left":
-            q_target[:6] = home_pose
-        else:
-            q_target[6:] = home_pose
-        self._retract_queue.clear()
-        for s in range(1, self.retract_steps + 1):
-            u = 0.5 * (1.0 - np.cos(np.pi * (s / self.retract_steps)))
-            self._retract_queue.append(((1.0 - u) * q_curr + u * q_target).astype(np.float32))
-        self.pick_tool.clear_chunk_cache()
-        self.place_tool.clear_chunk_cache()
-
     def _ground_cubes_vlm(self, front_rgb: np.ndarray, colors: list[str]) -> dict[str, tuple[float, float]]:
-        """Query cloud VLM (GLM-4.5V) for 2D [x1, y1, x2, y2] bounding boxes of requested cubes."""
         cols = sorted({c.lower().strip() for c in colors if c})
         if not cols:
             return {}
@@ -151,7 +197,7 @@ class EmbodiedSkillAgent:
         payload, _, _, _ = self.client.chat_vision_json(
             system_prompt=GROUNDING_SYSTEM_PROMPT,
             user_text=user_txt,
-            images=[("Front tabletop view:", front_rgb)],
+            images=[("Front tabletop view with 0-1000 coordinate grid:", draw_vlm_coordinate_grid(front_rgb))],
             max_tokens=320,
             temperature=0.0,
         )
@@ -167,8 +213,9 @@ class EmbodiedSkillAgent:
                     )
         return out
 
-    def _resolve_target_xy(self, obs: dict[str, Any], step: SubgoalStep, force_reground: bool = False) -> tuple[float, float] | None:
-        """Resolve 2D target (nx, ny) for a `pick` or `place` skill call using VLM visual grounding."""
+    def _resolve_target_xy(
+        self, obs: dict[str, Any], step: SubgoalStep, force_reground: bool = False
+    ) -> tuple[float, float] | None:
         if step.skill == "pick":
             color = (step.object_color or "").lower().strip()
             if force_reground or color not in self._cube_boxes_norm:
@@ -183,11 +230,64 @@ class EmbodiedSkillAgent:
                 self._cube_boxes_norm[base_c] = grounded[base_c]
             return self._cube_boxes_norm.get(base_c)
 
-        # place_in_zone
-        zone = (step.target_zone or "middle").lower().strip()
+        zone = (step.target_zone or "").lower().strip()
         p_low = step.subtask_prompt.lower()
         slot = "front" if "(front)" in p_low else ("back" if "(back)" in p_low else "center")
-        return ZONE_NORM_CENTERS.get((zone, slot), ZONE_NORM_CENTERS.get((zone, "center")))
+        canonical = ZONE_NORM_CENTERS.get((zone, slot), ZONE_NORM_CENTERS.get((zone, "center")))
+
+        # Only invoke VLM grid free-space grounding when necessary:
+        #   - mode == "always", OR
+        #   - mode == "auto" and (no canonical zone, custom relational wording, retry, or canonical slot occupied)
+        need_free_place = self.free_place_mode == "always"
+        if self.free_place_mode == "auto":
+            custom_spatial = any(
+                kw in p_low for kw in ("between", "next to", "beside", "empty", "corner", "avoid", "open spot")
+            )
+            slot_blocked = False
+            if canonical is not None:
+                held_c = (step.object_color or "").lower().strip()
+                for c_name, (cx, cy) in self._cube_boxes_norm.items():
+                    if c_name != held_c and ((cx - canonical[0]) ** 2 + (cy - canonical[1]) ** 2) ** 0.5 < 0.075:
+                        slot_blocked = True
+                        break
+            need_free_place = (canonical is None) or custom_spatial or slot_blocked or force_reground
+
+        if need_free_place and self.free_place_mode != "never":
+            pt = self._ground_place_point_vlm(obs["images"]["front"], step)
+            if pt is not None:
+                return pt
+
+        return canonical or ZONE_NORM_CENTERS[("middle", "center")]
+
+    def _ground_place_point_vlm(
+        self, front_rgb: np.ndarray, step: SubgoalStep
+    ) -> tuple[float, float] | None:
+        """Ground a collision-free empty tabletop placement coordinate (nx, ny) using the 0-1000 grid."""
+        grid_img = draw_vlm_coordinate_grid(front_rgb)
+        zone = (step.target_zone or "middle").lower().strip()
+        user_txt = (
+            f"Placement subgoal: '{step.subtask_prompt}'. "
+            f"Target zone: {zone.upper()} ZONE. "
+            f"Choose a collision-free EMPTY tabletop point [x, y] (0-1000) inside the target region, "
+            f"avoiding any existing cubes and black tape lines."
+        )
+        try:
+            payload, _, _, _ = self.client.chat_vision_json(
+                system_prompt=FREE_PLACE_SYSTEM_PROMPT,
+                user_text=user_txt,
+                images=[("Front tabletop view with 0-1000 coordinate grid:", grid_img)],
+                max_tokens=160,
+                temperature=0.0,
+            )
+            if isinstance(payload, dict):
+                pt = payload.get("point")
+                if isinstance(pt, list) and len(pt) == 2:
+                    x, y = float(pt[0]), float(pt[1])
+                    if 40.0 <= x <= 960.0 and 180.0 <= y <= 840.0:
+                        return float(x / 1000.0), float(y / 1000.0)
+        except Exception:
+            pass
+        return None
 
     def _ensure_plan_and_grounding(self, obs: dict[str, Any]) -> None:
         if self.plan is None:
@@ -195,36 +295,96 @@ class EmbodiedSkillAgent:
             self.plan = self.planner.plan(obs["images"]["front"], instruction)
             self.steps = list(self.plan.steps)
             self.step_idx = 0
-            # Batch-ground all mentioned cubes ONCE at episode start (only 1 VLM call, ~1.7s!)
             all_colors = [s.object_color for s in self.steps if s.object_color]
             self._cube_boxes_norm = self._ground_cubes_vlm(obs["images"]["front"], all_colors)
 
+    def _start_retract(self, arm: str, obs: dict[str, Any]) -> None:
+        retract_skill = self.registry.get("retract")
+        retract_call = SkillCall(name="retract", arm=arm)
+        retract_skill.start(retract_call, obs)
+        self._active_skill = retract_skill
+        self._active_call = retract_call
+        self._retracting = True
+        self.steps_in_current = 0
+        self.registry.clear_all_caches()
+
+    def _activate_step_skill(self, obs: dict[str, Any], cur: SubgoalStep, force_reground: bool) -> bool:
+        """Build `SkillCall`, check preconditions, and start the registered `PhysicalSkill`.
+
+        Returns `True` if started cleanly, or `False` if a precondition failed (triggering replan).
+        """
+        target_xy = self._resolve_target_xy(obs, cur, force_reground=force_reground)
+        skill = self.registry.get(cur.skill)
+        call = SkillCall(
+            name=skill.name,
+            arm=cur.arm,
+            target_xy=target_xy,
+            prompt=cur.subtask_prompt,
+            params={
+                "object_color": cur.object_color,
+                "target_zone": cur.target_zone,
+                "target_object": cur.target_object,
+            },
+        )
+        ok, pre_reason = skill.check_preconditions(call, obs)
+        if not ok:
+            self.skill_log.append(
+                SkillResult(
+                    call=call,
+                    status="precondition_failed",
+                    steps_used=0,
+                    trigger_event="precondition_guard",
+                    verified=False,
+                    failure_mode="precondition_failed",
+                    reason=pre_reason,
+                )
+            )
+            self._pending_failed_step = cur
+            self._pending_replan_reason = pre_reason
+            self._start_retract(cur.arm, obs)
+            return False
+
+        skill.start(call, obs)
+        self._active_skill = skill
+        self._active_call = call
+        self._active_step_key = (self.step_idx, self.monitor.retries_on_current)
+        return True
+
+    def _run_pending_replan(self, obs: dict[str, Any]) -> None:
+        failed = self._pending_failed_step
+        reason = self._pending_replan_reason
+        self._pending_failed_step = None
+        self._pending_replan_reason = None
+        if failed is not None and reason is not None:
+            new_plan = self.planner.replan(
+                front_rgb=obs["images"]["front"],
+                instruction=str(obs.get("prompt", "")),
+                completed_steps=self.completed_steps,
+                failed_step=failed,
+                failure_reason=reason,
+            )
+            self.steps = list(new_plan.steps)
+            self.step_idx = 0
+            self.steps_in_current = 0
+            self._active_step_key = None
+            self._cube_boxes_norm = {}
+            self.monitor.reset_subgoal(keep_retries=False)
+
     def get_step_action(self, obs: dict[str, Any]) -> np.ndarray:
-        """Execute one 20 Hz control step within the closed-loop Embodied Skill Agent."""
+        """Execute one 20 Hz step of the Embodied Skill Agent."""
         home12 = np.concatenate([ARM_HOME_QPOS, ARM_HOME_QPOS]).astype(np.float32)
 
-        # 1. Finish smooth retraction before retrying or replanning
-        if self._retract_queue:
-            act = self._retract_queue.pop(0)
-            if not self._retract_queue and self._pending_replan_reason is not None:
-                failed = self._pending_failed_step
-                reason = self._pending_replan_reason
-                self._pending_failed_step = None
-                self._pending_replan_reason = None
-                if failed is not None:
-                    new_plan = self.planner.replan(
-                        front_rgb=obs["images"]["front"],
-                        instruction=str(obs.get("prompt", "")),
-                        completed_steps=self.completed_steps,
-                        failed_step=failed,
-                        failure_reason=reason,
-                    )
-                    self.steps = list(new_plan.steps)
-                    self.step_idx = 0
-                    self.steps_in_current = 0
-                    self._grounded_step_key = None
-                    self._cube_boxes_norm = {}
-                    self.monitor.reset_subgoal(keep_retries=False)
+        # 1. If executing deterministic RetractSkill, finish retraction first
+        if self._retracting and self._active_skill is not None:
+            act = self._active_skill.step(obs)
+            self.steps_in_current += 1
+            if self._active_skill.check_local_done(obs, self.steps_in_current) is not None:
+                self._retracting = False
+                self._active_skill = None
+                self._active_call = None
+                self.steps_in_current = 0
+                if self._pending_replan_reason is not None:
+                    self._run_pending_replan(obs)
             return act
 
         self._ensure_plan_and_grounding(obs)
@@ -232,52 +392,55 @@ class EmbodiedSkillAgent:
         if cur is None:
             return home12
 
-        # 2. Ensure target_xy is grounded for current skill call (re-ground on retry!)
+        # 2. Ensure the registered skill for the current step is active (and passes preconditions)
         step_key = (self.step_idx, self.monitor.retries_on_current)
-        if self._grounded_step_key != step_key:
-            is_retry = self.monitor.retries_on_current > 0
-            self._active_target_xy = self._resolve_target_xy(obs, cur, force_reground=is_retry)
-            self._grounded_step_key = step_key
+        if self._active_step_key != step_key or self._active_skill is None:
+            started = self._activate_step_skill(
+                obs, cur, force_reground=(self.monitor.retries_on_current > 0)
+            )
+            if not started:
+                # Precondition failed -> immediately execute first step of retraction
+                return self.get_step_action(obs)
 
-        # 3. Monitor proprioceptive events and verify tool result via VLM
+        # 3. Monitor proprioceptive events and verify Tool Observation via VLM
         decision = self.monitor.observe_step(obs, cur)
-        tool_name = "pick" if cur.skill == "pick" else "place"
+        assert self._active_call is not None and self._active_skill is not None
+
         if decision.action == "advance":
             self.skill_log.append(
-                SkillCallRecord(
-                    tool=tool_name,
-                    arm=cur.arm,
-                    target_xy=self._active_target_xy,
-                    subtask=cur.subtask_prompt,
-                    outcome="advance",
-                    steps=self.steps_in_current,
-                    event=decision.trigger_event,
+                SkillResult(
+                    call=self._active_call,
+                    status="ok",
+                    steps_used=self.steps_in_current,
+                    trigger_event=decision.trigger_event,
+                    verified=True,
+                    failure_mode="none",
                     reason=decision.verification.reason if decision.verification else "",
                 )
             )
             self.completed_steps.append(cur)
             self.step_idx += 1
             self.steps_in_current = 0
-            self._grounded_step_key = None
+            self._active_step_key = None
+            self._active_skill = None
             self.monitor.reset_subgoal(keep_retries=False)
-            self.pick_tool.clear_chunk_cache()
-            self.place_tool.clear_chunk_cache()
+            self.registry.clear_all_caches()
+
             cur = self.current_step()
             if cur is None:
                 return home12
-            self._active_target_xy = self._resolve_target_xy(obs, cur, force_reground=False)
-            self._grounded_step_key = (self.step_idx, 0)
+            if not self._activate_step_skill(obs, cur, force_reground=False):
+                return self.get_step_action(obs)
 
         elif decision.action == "retry":
             self.skill_log.append(
-                SkillCallRecord(
-                    tool=tool_name,
-                    arm=cur.arm,
-                    target_xy=self._active_target_xy,
-                    subtask=cur.subtask_prompt,
-                    outcome="retry",
-                    steps=self.steps_in_current,
-                    event=decision.trigger_event,
+                SkillResult(
+                    call=self._active_call,
+                    status="timeout" if decision.trigger_event == "timeout" else "failed",
+                    steps_used=self.steps_in_current,
+                    trigger_event=decision.trigger_event,
+                    verified=False,
+                    failure_mode=decision.verification.failure_mode if decision.verification else "retry",
                     reason=decision.verification.reason if decision.verification else "",
                 )
             )
@@ -292,37 +455,43 @@ class EmbodiedSkillAgent:
                 if self.completed_steps and self.completed_steps[-1] == self.steps[self.step_idx]:
                     self.completed_steps.pop()
                 retract_arm = self.steps[self.step_idx].arm
+            self._active_step_key = None
+            self._active_skill = None
+            self._active_call = None
             self.steps_in_current = 0
-            self._grounded_step_key = None
             self.monitor.reset_subgoal(keep_retries=True)
-            self._queue_retract_to_home(obs, retract_arm)
-            return self._retract_queue.pop(0)
+            self.registry.clear_all_caches()
+            if self.retract_on_retry == "always":
+                self._start_retract(retract_arm, obs)
+            # In "only_when_needed" / "never", re-invoke the skill directly from the current pose!
+            return self.get_step_action(obs)
 
         elif decision.action == "replan":
             reason = decision.verification.reason if decision.verification else "skill verification failed"
             self.skill_log.append(
-                SkillCallRecord(
-                    tool=tool_name,
-                    arm=cur.arm,
-                    target_xy=self._active_target_xy,
-                    subtask=cur.subtask_prompt,
-                    outcome="replan",
-                    steps=self.steps_in_current,
-                    event=decision.trigger_event,
+                SkillResult(
+                    call=self._active_call,
+                    status="failed",
+                    steps_used=self.steps_in_current,
+                    trigger_event=decision.trigger_event,
+                    verified=False,
+                    failure_mode=decision.verification.failure_mode if decision.verification else "replan",
                     reason=reason,
                 )
             )
             self._pending_failed_step = cur
             self._pending_replan_reason = reason
-            self._queue_retract_to_home(obs, cur.arm)
-            return self._retract_queue.pop(0)
+            self._active_step_key = None
+            self._start_retract(cur.arm, obs)
+            return self.get_step_action(obs)
 
-        # 4. Invoke the selected physical skill tool with VLM-grounded target_xy
         self.steps_in_current += 1
-        if cur.skill == "pick":
-            return self.pick_tool.get_step_action(
-                obs, prompt_override=cur.subtask_prompt, target_norm=self._active_target_xy
-            )
-        return self.place_tool.get_step_action(
-            obs, prompt_override=cur.subtask_prompt, target_norm=self._active_target_xy
-        )
+        return self._active_skill.step(obs)
+
+    def get_action(self, obs: dict[str, Any], horizon: int = 16) -> np.ndarray:
+        """Course `dummy_eval.py`-compatible block interface returning `(horizon, 12)` float32."""
+        first = self.get_step_action(obs)
+        if horizon <= 1 or self._retracting or self._active_skill is None:
+            return np.repeat(first[None, :], max(1, horizon), axis=0).astype(np.float32)
+        rest = self._active_skill.get_action(obs, horizon=horizon - 1)
+        return np.concatenate([first[None, :], np.asarray(rest, dtype=np.float32)], axis=0)

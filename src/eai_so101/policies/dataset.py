@@ -32,6 +32,7 @@ class EpisodeRecord:
     seg_end: np.ndarray     # (T,) int64 exclusive end index of current atomic subtask
     views: dict[str, tuple[np.ndarray, np.ndarray] | np.ndarray]
     target_norm: list[tuple[float, float] | None] | None = None
+    saved_target_norm: np.ndarray | None = None
 
 
 def _compute_segment_ends(subtasks: np.ndarray) -> np.ndarray:
@@ -74,6 +75,7 @@ def _load_episode_to_ram(ep_path: Path, target_size: tuple[int, int] | None = No
         prompt = str(d["prompt"].item()) if "prompt" in d else ""
         mode = "dual_arm" if action.shape[1] == 12 else "single_arm"
         seg_end = _compute_segment_ends(subtask)
+        saved_target_norm = np.asarray(d["target_norm"], dtype=np.float32) if "target_norm" in d else None
 
         views: dict[str, tuple[np.ndarray, np.ndarray] | np.ndarray] = {}
         files = set(d.files)
@@ -98,6 +100,7 @@ def _load_episode_to_ram(ep_path: Path, target_size: tuple[int, int] | None = No
         subtask=subtask,
         seg_end=seg_end,
         views=views,
+        saved_target_norm=saved_target_norm,
     )
 
 
@@ -177,17 +180,25 @@ class TrajectoryChunkDataset(Dataset):
             for epf in ep_files:
                 rec = _load_episode_to_ram(epf)
                 if self.visual_prompt:
-                    from eai_so101.policies.visual_prompt import parse_subtask_target_norm
-                    t_norm: list[tuple[float, float] | None] = [None] * rec.num_steps
-                    t_cur = 0
-                    while t_cur < rec.num_steps:
-                        t_end = int(rec.seg_end[t_cur])
-                        fr0 = _decode_view_frame(rec.views["front"], t_cur, (480, 640))
-                        pt = parse_subtask_target_norm(fr0, str(rec.subtask[t_cur]))
-                        for k_i in range(t_cur, t_end):
-                            t_norm[k_i] = pt
-                        t_cur = t_end
-                    rec.target_norm = t_norm
+                    if rec.saved_target_norm is not None and len(rec.saved_target_norm) == rec.num_steps:
+                        rec.target_norm = [
+                            (float(xy[0]), float(xy[1]))
+                            if (np.isfinite(xy[0]) and np.isfinite(xy[1]) and 0.0 <= xy[0] <= 1.0 and 0.0 <= xy[1] <= 1.0)
+                            else None
+                            for xy in rec.saved_target_norm
+                        ]
+                    else:
+                        from eai_so101.policies.visual_prompt import parse_subtask_target_norm
+                        t_norm: list[tuple[float, float] | None] = [None] * rec.num_steps
+                        t_cur = 0
+                        while t_cur < rec.num_steps:
+                            t_end = int(rec.seg_end[t_cur])
+                            fr0 = _decode_view_frame(rec.views["front"], t_cur, (480, 640))
+                            pt = parse_subtask_target_norm(fr0, str(rec.subtask[t_cur]))
+                            for k_i in range(t_cur, t_end):
+                                t_norm[k_i] = pt
+                            t_cur = t_end
+                        rec.target_norm = t_norm
                 ep_i = len(self.episodes)
                 self.episodes.append(rec)
                 ep_to_dir.append(d_idx)

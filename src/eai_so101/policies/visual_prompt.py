@@ -113,3 +113,57 @@ def draw_target_reticle(
     cv2.line(out, (ix - arm, iy), (ix + arm, iy), magenta, thick, lineType=cv2.LINE_AA)
     cv2.line(out, (ix, iy - arm), (ix, iy + arm), magenta, thick, lineType=cv2.LINE_AA)
     return out
+
+
+def draw_vlm_coordinate_grid(front_rgb: np.ndarray, step: int = 100) -> np.ndarray:
+    """Overlay a semi-transparent 0-1000 coordinate grid + zone headers for VLM-only spatial grounding.
+
+    Never pass this annotated image to neural motor policies (which only receive the clean image +
+    magenta target reticle). Because the grid is drawn in exact 0-1000 normalized image coordinates
+    directly on the distorted front view, every grid point [x, y] read by the VLM maps 1-to-1 to
+    `target_xy = (x / 1000.0, y / 1000.0)` used by `PickSkill` and `PlaceSkill`.
+    """
+    h, w = front_rgb.shape[:2]
+    overlay = front_rgb.copy()
+
+    grid_color = (40, 180, 255)
+    for gx in range(step, 1000, step):
+        px = int(round(gx / 1000.0 * w))
+        cv2.line(overlay, (px, int(0.16 * h)), (px, int(0.88 * h)), grid_color, 1, cv2.LINE_AA)
+    for gy in range(200, 900, step):
+        py = int(round(gy / 1000.0 * h))
+        cv2.line(overlay, (int(0.04 * w), py), (int(0.96 * w), py), grid_color, 1, cv2.LINE_AA)
+
+    out = cv2.addWeighted(overlay, 0.42, front_rgb, 0.58, 0.0)
+
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    for gx in range(step, 1000, step):
+        px = int(round(gx / 1000.0 * w))
+        lbl = str(gx)
+        cv2.putText(out, lbl, (px - 12, int(0.15 * h)), font, 0.36, (0, 0, 0), 2, cv2.LINE_AA)
+        cv2.putText(out, lbl, (px - 12, int(0.15 * h)), font, 0.36, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(out, lbl, (px - 12, int(0.92 * h)), font, 0.36, (0, 0, 0), 2, cv2.LINE_AA)
+        cv2.putText(out, lbl, (px - 12, int(0.92 * h)), font, 0.36, (255, 255, 255), 1, cv2.LINE_AA)
+
+    for gy in range(200, 900, step):
+        py = int(round(gy / 1000.0 * h))
+        lbl = str(gy)
+        cv2.putText(out, lbl, (4, py + 4), font, 0.36, (0, 0, 0), 2, cv2.LINE_AA)
+        cv2.putText(out, lbl, (4, py + 4), font, 0.36, (255, 255, 255), 1, cv2.LINE_AA)
+
+    for gx in range(step, 1000, step):
+        px = int(round(gx / 1000.0 * w))
+        for gy in range(200, 900, step):
+            py = int(round(gy / 1000.0 * h))
+            cv2.circle(out, (px, py), 2, (255, 255, 255), -1, lineType=cv2.LINE_AA)
+
+    headers = [
+        ("RIGHT ZONE (right arm)", int(0.08 * w)),
+        ("MIDDLE ZONE (both arms)", int(0.39 * w)),
+        ("LEFT ZONE (left arm)", int(0.71 * w)),
+    ]
+    for txt, tx in headers:
+        cv2.putText(out, txt, (tx, 20), font, 0.44, (0, 0, 0), 3, cv2.LINE_AA)
+        cv2.putText(out, txt, (tx, 20), font, 0.44, (255, 235, 60), 1, cv2.LINE_AA)
+
+    return out

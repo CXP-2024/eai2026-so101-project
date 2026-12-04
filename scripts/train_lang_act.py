@@ -38,6 +38,7 @@ def main(
     save_every: int = 4000,
     text_model: str = "BAAI/bge-small-en-v1.5",
     seed: int = 42,
+    resume_from: str | None = None,
 ) -> None:
     assert mode in ("atomic", "flat"), f"Unknown mode: {mode}"
     torch.manual_seed(seed)
@@ -98,6 +99,11 @@ def main(
         visual_prompt=visual_prompt,
     )
     model = LangACTPolicy(cfg).to(device)
+    if resume_from:
+        ckpt = torch.load(resume_from, map_location=device, weights_only=False)
+        sd = ckpt["model"] if isinstance(ckpt, dict) and "model" in ckpt else ckpt
+        model.load_state_dict(sd, strict=True)
+        print(f"[LangACT:{mode}] Resumed weights from {resume_from}", flush=True)
 
     backbone_params = list(model.vision_encoder.stem.parameters())
     backbone_ids = {id(p) for p in backbone_params}
