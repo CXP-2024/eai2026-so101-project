@@ -28,6 +28,7 @@ from eai_so101.skills import (
     SkillResult,
 )
 from eai_so101.vlm.client import ParateraVLMClient
+from eai_so101.vlm.memory import VisualKeyframeMemory, WorkingMemory, extract_working_memory_vlm
 from eai_so101.vlm.monitor import EventTriggeredMonitor
 from eai_so101.vlm.planner import VLMPlanner
 from eai_so101.vlm.schema import SubgoalStep, TaskPlan
@@ -97,11 +98,16 @@ class EmbodiedSkillAgent:
         include_wrist: bool = True,
         free_place_mode: str = "auto",
         retract_on_retry: str = "only_when_needed",
+        enable_memory: bool = True,
     ) -> None:
         self.registry = registry
         self.client = vlm_client
         self.free_place_mode = free_place_mode
         self.retract_on_retry = retract_on_retry
+        self.enable_memory = enable_memory
+        self.kf_memory = VisualKeyframeMemory()
+        self.working_memory: WorkingMemory | None = None
+        self._obs_step: int = 0
         self.planner = VLMPlanner(self.client, annotate_zones=annotate_zones)
         self.verifier = VLMVerifier(
             self.client, annotate_zones=annotate_zones, include_wrist=include_wrist
@@ -144,6 +150,7 @@ class EmbodiedSkillAgent:
         enforce_reachability: bool = True,
         free_place_mode: str = "auto",
         retract_on_retry: str = "only_when_needed",
+        enable_memory: bool = True,
     ) -> EmbodiedSkillAgent:
         """Convenience constructor building the default Pick + Place + Retract registry."""
         registry = build_default_skill_registry(
@@ -161,6 +168,7 @@ class EmbodiedSkillAgent:
             max_retries_per_step=max_retries_per_step,
             free_place_mode=free_place_mode,
             retract_on_retry=retract_on_retry,
+            enable_memory=enable_memory,
         )
 
     def reset(self, **kwargs: Any) -> None:
@@ -179,6 +187,9 @@ class EmbodiedSkillAgent:
         self._pending_replan_reason = None
         self._pending_failed_step = None
         self._cube_boxes_norm = {}
+        self.kf_memory.reset()
+        self.working_memory = None
+        self._obs_step = 0
 
     def current_step(self) -> SubgoalStep | None:
         if 0 <= self.step_idx < len(self.steps):
@@ -230,8 +241,23 @@ class EmbodiedSkillAgent:
                 self._cube_boxes_norm[base_c] = grounded[base_c]
             return self._cube_boxes_norm.get(base_c)
 
-        zone = (step.target_zone or "").lower().strip()
+        # Check if prompt explicitly cites a remembered [x, y] coordinate or "original/starting position"
+        import re as _re
         p_low = step.subtask_prompt.lower()
+        m_xy = _re.search(r"\[\s*(\d{2,4})\s*,\s*(\d{2,4})\s*\]", step.subtask_prompt)
+        if m_xy:
+            rx, ry = float(m_xy.group(1)), float(m_xy.group(2))
+            if 40.0 <= rx <= 960.0 and 180.0 <= ry <= 840.0:
+                return rx / 1000.0, ry / 1000.0
+        if self.working_memory is not None and any(
+            kw in p_low for kw in ("original", "starting", "initial", "back to its")
+        ):
+            c_key = (step.object_color or "").lower().strip()
+            init_pt = self.working_memory.initial_object_coords_1000.get(c_key)
+            if init_pt and len(init_pt) == 2:
+                return float(init_pt[0]) / 1000.0, float(init_pt[1]) / 1000.0
+
+        zone = (step.target_zone or "").lower().strip()
         slot = "front" if "(front)" in p_low else ("back" if "(back)" in p_low else "center")
         canonical = ZONE_NORM_CENTERS.get((zone, slot), ZONE_NORM_CENTERS.get((zone, "center")))
 
@@ -289,9 +315,19 @@ class EmbodiedSkillAgent:
             pass
         return None
 
+    def _resolved_instruction(self, obs: dict[str, Any]) -> str:
+        raw = str(obs.get("prompt", ""))
+        if self.working_memory is not None and self.working_memory.concrete_task_instruction:
+            ctx = self.working_memory.to_context_str()
+            return f"{self.working_memory.concrete_task_instruction}\n\n[Working Memory]\n{ctx}"
+        return raw
+
     def _ensure_plan_and_grounding(self, obs: dict[str, Any]) -> None:
         if self.plan is None:
-            instruction = str(obs.get("prompt", ""))
+            raw_inst = str(obs.get("prompt", ""))
+            if self.enable_memory and self.working_memory is None:
+                self.working_memory = extract_working_memory_vlm(self.client, self.kf_memory, raw_inst)
+            instruction = self._resolved_instruction(obs)
             self.plan = self.planner.plan(obs["images"]["front"], instruction)
             self.steps = list(self.plan.steps)
             self.step_idx = 0
@@ -358,7 +394,7 @@ class EmbodiedSkillAgent:
         if failed is not None and reason is not None:
             new_plan = self.planner.replan(
                 front_rgb=obs["images"]["front"],
-                instruction=str(obs.get("prompt", "")),
+                instruction=self._resolved_instruction(obs),
                 completed_steps=self.completed_steps,
                 failed_step=failed,
                 failure_reason=reason,
@@ -387,6 +423,12 @@ class EmbodiedSkillAgent:
                     self._run_pending_replan(obs)
             return act
 
+        if self.enable_memory and self.plan is None:
+            self.kf_memory.observe(self._obs_step, obs["images"]["front"])
+            if not self.kf_memory.is_scene_settled(self._obs_step, str(obs.get("prompt", ""))):
+                self._obs_step += 1
+                return home12
+        self._obs_step += 1
         self._ensure_plan_and_grounding(obs)
         cur = self.current_step()
         if cur is None:
@@ -419,6 +461,10 @@ class EmbodiedSkillAgent:
                 )
             )
             self.completed_steps.append(cur)
+            if cur.skill != "pick" and cur.object_color:
+                self._cube_boxes_norm.pop(cur.object_color.lower().strip(), None)
+            if self.working_memory is not None:
+                self.working_memory.event_log.append(f"[{len(self.completed_steps)}] {cur.subtask_prompt}")
             self.step_idx += 1
             self.steps_in_current = 0
             self._active_step_key = None
