@@ -349,6 +349,23 @@ class EmbodiedSkillAgent:
 
         Returns `True` if started cleanly, or `False` if a precondition failed (triggering replan).
         """
+        # Physical precondition: never execute `place_*` with an empty gripper (closed <0.13 or wide open >0.52)
+        if cur.skill != "pick" and cur.object_color:
+            arm_key = "left_arm" if cur.arm == "left" else "right_arm"
+            st = obs.get("state", {})
+            if isinstance(st, dict) and arm_key in st:
+                g_val = float(st[arm_key][5])
+                if g_val < 0.13 or g_val > 0.52:
+                    pick_step = SubgoalStep(
+                        step_id=cur.step_id,
+                        arm=cur.arm,
+                        skill="pick",
+                        object_color=cur.object_color,
+                        subtask_prompt=f"{cur.arm} arm: pick the {cur.object_color} cube",
+                    )
+                    self.steps.insert(self.step_idx, pick_step)
+                    self._cube_boxes_norm.pop(cur.object_color.lower().strip(), None)
+                    cur = pick_step
         target_xy = self._resolve_target_xy(obs, cur, force_reground=force_reground)
         skill = self.registry.get(cur.skill)
         call = SkillCall(
