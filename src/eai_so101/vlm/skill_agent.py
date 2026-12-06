@@ -249,9 +249,12 @@ class EmbodiedSkillAgent:
             rx, ry = float(m_xy.group(1)), float(m_xy.group(2))
             if 40.0 <= rx <= 960.0 and 180.0 <= ry <= 840.0:
                 return rx / 1000.0, ry / 1000.0
-        if self.working_memory is not None and any(
-            kw in p_low for kw in ("original", "starting", "initial", "back to its")
-        ):
+        raw_inst_low = str(obs.get("prompt", "")).lower()
+        is_return_to_start = any(kw in p_low for kw in ("original", "starting", "initial", "back to its")) or (
+            (step.target_zone or "").lower().strip() == "middle"
+            and any(kw in raw_inst_low for kw in ("original", "starting position", "starting spot", "return"))
+        )
+        if self.working_memory is not None and is_return_to_start:
             c_key = (step.object_color or "").lower().strip()
             init_pt = self.working_memory.initial_object_coords_1000.get(c_key)
             if init_pt and len(init_pt) == 2:
