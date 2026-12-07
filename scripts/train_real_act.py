@@ -259,6 +259,7 @@ def main(
     save_every: int = 4000,
     num_workers: int = 8,
     text_model: str = "BAAI/bge-small-en-v1.5",
+    augment: bool = True,
     seed: int = 42,
 ) -> None:
     torch.manual_seed(seed)
@@ -275,10 +276,11 @@ def main(
     train_files = ep_files[:-n_val]
     val_files = ep_files[-n_val:]
 
-    run_dir = Path(out_dir) if out_dir else Path("outputs/runs") / f"real_act_{task}_aug_{img_h}x{img_w}_d{d_model}"
+    tag = "aug" if augment else "noaug"
+    run_dir = Path(out_dir) if out_dir else Path("outputs/runs") / f"real_act_{task}_{tag}_{img_h}x{img_w}_d{d_model}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    train_ds = RealAugmentedChunkDataset(train_files, chunk_size=chunk_size, img_hw=(img_h, img_w), augment=True)
+    train_ds = RealAugmentedChunkDataset(train_files, chunk_size=chunk_size, img_hw=(img_h, img_w), augment=augment)
     val_ds = RealAugmentedChunkDataset(
         val_files,
         chunk_size=chunk_size,
