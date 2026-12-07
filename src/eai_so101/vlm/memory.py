@@ -27,7 +27,7 @@ MEMORY_EXTRACT_SYSTEM_PROMPT = (
     "(x left->right, y top->bottom; RIGHT ZONE is on image-left, MIDDLE ZONE in center, LEFT ZONE on image-right). "
     "Analyze ALL visual changes across the keyframes carefully:\n"
     "- Temporary colored cue pads in left/right zones that later disappear.\n"
-    "- Cubes that are highlighted one by one with a bright white-gold halo/beacon in a specific chronological order.\n"
+    "- Cubes that are highlighted one by one with a bright white-gold halo/beacon in a specific chronological order.\n- Objects/cubes covered by identical opaque cups and shuffled via swaps: track EVERY swap step-by-step across the chronological EVENT frames (noting which two slots move off-center in opposing arcs during each swap) to determine the exact FINAL zone/slot of the target cube!\n"
     "- Initial 0-1000 coordinates of colored cubes on the tabletop.\n"
     "- Any required repetition count in the task instruction.\n"
     "Return ONLY valid JSON with keys:\n"
@@ -73,16 +73,29 @@ class WorkingMemory:
 
 
 class VisualKeyframeMemory:
-    """Task-agnostic change-triggered episodic keyframe buffer using max-patch visual novelty."""
+    """Task-agnostic dual-scale visual novelty buffer supporting BOTH discrete flashes and smooth motion.
+
+    Uses two complementary signals on a downsampled tabletop ROI (`10x7` grid of `16x16` patches):
+      - `step_diff`: frame-to-frame max-patch change. Any `step_diff >= motion_thresh` (default 2.2)
+        indicates active tabletop motion (e.g., smooth cup glide/swap) so `is_scene_settled()` will
+        not exit prematurely.
+      - `kf_diff`: max-patch divergence from the last stored keyframe. Triggers a new keyframe
+        whenever `kf_diff >= patch_diff_thresh` (even mid-motion, capturing swap midpoints) OR when
+        the scene just settled after motion (`post_motion_settle`) with `kf_diff >= settle_diff_thresh`.
+    """
 
     def __init__(
         self,
-        patch_diff_thresh: float = 16.0,
-        min_gap_steps: int = 6,
-        settle_steps: int = 24,
+        patch_diff_thresh: float = 18.0,
+        motion_thresh: float = 2.2,
+        settle_diff_thresh: float = 8.0,
+        min_gap_steps: int = 10,
+        settle_steps: int = 20,
         max_keyframes: int = 8,
     ) -> None:
         self.patch_diff_thresh = patch_diff_thresh
+        self.motion_thresh = motion_thresh
+        self.settle_diff_thresh = settle_diff_thresh
         self.min_gap_steps = min_gap_steps
         self.settle_steps = settle_steps
         self.max_keyframes = max_keyframes
@@ -94,6 +107,7 @@ class VisualKeyframeMemory:
         self._prev_roi: np.ndarray | None = None
         self._last_change_step: int = -1
         self._last_kf_step: int = -999
+        self._was_moving: bool = False
         self._step_count: int = 0
 
     @staticmethod
@@ -104,8 +118,7 @@ class VisualKeyframeMemory:
 
     @staticmethod
     def _max_patch_diff(a: np.ndarray, b: np.ndarray) -> float:
-        # 160x112 -> 10x7 grid of 16x16 patches; sensitive to a single cube highlight or small cue pad!
-        diff = np.abs(a - b).mean(axis=-1)  # (112, 160)
+        diff = np.abs(a - b).mean(axis=-1)
         patches = diff.reshape(7, 16, 10, 16).mean(axis=(1, 3))
         return float(patches.max())
 
@@ -126,20 +139,30 @@ class VisualKeyframeMemory:
         kf_diff = self._max_patch_diff(roi, self._last_kf_roi)
         self._prev_roi = roi
 
-        if step_diff > self.patch_diff_thresh * 0.6:
+        is_moving = step_diff >= self.motion_thresh
+        if is_moving:
             self._last_change_step = step
+            self._was_moving = True
 
-        # Store keyframe once scene differs significantly from last keyframe AND is locally settled
-        if (
-            kf_diff >= self.patch_diff_thresh
-            and step_diff < self.patch_diff_thresh * 0.5
-            and (step - self._last_kf_step) >= self.min_gap_steps
-            and len(self.keyframes) < self.max_keyframes
-        ):
+        # Trigger 1: Significant visual novelty vs last keyframe (captures both flashes AND smooth swap midpoints)
+        gap_ok = (step - self._last_kf_step) >= self.min_gap_steps
+        novel_trigger = (kf_diff >= self.patch_diff_thresh) and gap_ok
+
+        # Trigger 2: Crisp post-motion settled frame (3 steps after motion stops, if scene changed from last kf)
+        just_settled = (
+            self._was_moving
+            and (not is_moving)
+            and (step - self._last_change_step) == 3
+            and (kf_diff >= self.settle_diff_thresh)
+            and (step - self._last_kf_step) >= 4
+        )
+        if just_settled:
+            self._was_moving = False
+
+        if novel_trigger or just_settled:
             self.keyframes.append(KeyframeRecord(step=step, rgb=front_rgb.copy(), patch_diff=kf_diff))
             self._last_kf_roi = roi
             self._last_kf_step = step
-            self._last_change_step = step
             return True
         return False
 
@@ -147,18 +170,30 @@ class VisualKeyframeMemory:
         """Decide when the opening observation / visual-cue window has finished (task-agnostic)."""
         low = instruction.lower()
         expects_cue = any(
-            kw in low for kw in ("observe", "watch", "cue", "highlight", "flash", "start of the episode", "disappear")
+            kw in low
+            for kw in ("observe", "watch", "cue", "highlight", "flash", "start of the episode", "disappear", "shuffle", "swap")
         )
         if not expects_cue:
             return current_step >= 1
-        # Wait until at least `settle_steps` have passed since the last visual change (and min 32 steps)
         min_wait = 32
         return (current_step >= min_wait) and ((current_step - self._last_change_step) >= self.settle_steps)
 
+    def select_keyframes(self) -> list[KeyframeRecord]:
+        """Compress captured keyframes to <= max_keyframes, always keeping first, last, and evenly spread intermediates."""
+        kfs = self.keyframes
+        if len(kfs) <= self.max_keyframes:
+            return list(kfs)
+        idxs = np.linspace(0, len(kfs) - 1, self.max_keyframes).round().astype(int).tolist()
+        seen = []
+        for i in idxs:
+            if i not in seen:
+                seen.append(i)
+        return [kfs[i] for i in seen]
+
     def render_annotated_keyframes(self) -> list[tuple[str, np.ndarray]]:
-        """Stamp chronological EVENT badges + 0-1000 coordinate grid onto captured keyframes."""
+        """Stamp chronological EVENT badges + 0-1000 coordinate grid onto selected keyframes."""
         out: list[tuple[str, np.ndarray]] = []
-        for idx, kf in enumerate(self.keyframes):
+        for idx, kf in enumerate(self.select_keyframes()):
             img = draw_vlm_coordinate_grid(kf.rgb)
             badge = f"EVENT #{idx + 1} (t={kf.step})"
             cv2.rectangle(img, (8, 28), (225, 56), (0, 0, 0), -1)
