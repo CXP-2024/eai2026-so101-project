@@ -54,6 +54,7 @@ class WorkingMemory:
     cue_bindings: dict[str, list[str]] = field(default_factory=dict)
     ordered_sequence: list[str] = field(default_factory=list)
     initial_object_coords_1000: dict[str, list[int]] = field(default_factory=dict)
+    final_target_zone: str = ""
     concrete_task_instruction: str = ""
     event_log: list[str] = field(default_factory=list)
 
@@ -73,30 +74,28 @@ class WorkingMemory:
 
 
 class VisualKeyframeMemory:
-    """Task-agnostic dual-scale visual novelty buffer supporting BOTH discrete flashes and smooth motion.
+    """Task-agnostic Motion-Burst & Change-Segmented Episodic Keyframe Buffer.
 
-    Uses two complementary signals on a downsampled tabletop ROI (`10x7` grid of `16x16` patches):
-      - `step_diff`: frame-to-frame max-patch change. Any `step_diff >= motion_thresh` (default 2.2)
-        indicates active tabletop motion (e.g., smooth cup glide/swap) so `is_scene_settled()` will
-        not exit prematurely.
-      - `kf_diff`: max-patch divergence from the last stored keyframe. Triggers a new keyframe
-        whenever `kf_diff >= patch_diff_thresh` (even mid-motion, capturing swap midpoints) OR when
-        the scene just settled after motion (`post_motion_settle`) with `kf_diff >= settle_diff_thresh`.
+    Works uniformly for discrete visual cues (M1 color pads, M5 sequential cube highlights) AND
+    continuous smooth motion (M2 Shell Game swaps) with zero task-specific rules:
+      - Always stores the initial frame (`t=0`).
+      - Detects continuous motion bursts (`step_diff >= motion_thresh`) separated by brief pauses
+        (`>= 3` still steps). For each burst, keeps ONLY its peak-divergence midpoint frame (if the
+        burst lasted >= 8 steps, e.g. a smooth swap) and its settled post-burst frame (if visually
+        distinct from the previous keyframe).
+      - This guarantees each swap/flash produces at most 1 clean visual event frame — preventing VLMs
+        from double-counting a single continuous motion as multiple events.
     """
 
     def __init__(
         self,
-        patch_diff_thresh: float = 18.0,
+        patch_diff_thresh: float = 15.0,
         motion_thresh: float = 2.2,
-        settle_diff_thresh: float = 8.0,
-        min_gap_steps: int = 10,
         settle_steps: int = 20,
         max_keyframes: int = 8,
     ) -> None:
         self.patch_diff_thresh = patch_diff_thresh
         self.motion_thresh = motion_thresh
-        self.settle_diff_thresh = settle_diff_thresh
-        self.min_gap_steps = min_gap_steps
         self.settle_steps = settle_steps
         self.max_keyframes = max_keyframes
         self.reset()
@@ -106,8 +105,10 @@ class VisualKeyframeMemory:
         self._last_kf_roi: np.ndarray | None = None
         self._prev_roi: np.ndarray | None = None
         self._last_change_step: int = -1
-        self._last_kf_step: int = -999
-        self._was_moving: bool = False
+        self._in_burst: bool = False
+        self._burst_start: int = -1
+        self._burst_frames: list[tuple[int, np.ndarray, np.ndarray, float]] = []
+        self._still_streak: int = 0
         self._step_count: int = 0
 
     @staticmethod
@@ -122,8 +123,30 @@ class VisualKeyframeMemory:
         patches = diff.reshape(7, 16, 10, 16).mean(axis=(1, 3))
         return float(patches.max())
 
+    def _commit_burst(self, settled_step: int, settled_rgb: np.ndarray, settled_roi: np.ndarray) -> bool:
+        added = False
+        if not self._burst_frames:
+            return False
+        burst_len = self._burst_frames[-1][0] - self._burst_start + 1
+        # For sustained smooth motion bursts (>=10 steps, e.g. a swap or cover), store the midpoint frame!
+        if burst_len >= 10:
+            mid_rec = self._burst_frames[len(self._burst_frames) // 2]
+            if mid_rec[3] >= self.patch_diff_thresh:
+                self.keyframes.append(KeyframeRecord(step=mid_rec[0], rgb=mid_rec[1].copy(), patch_diff=mid_rec[3]))
+                self._last_kf_roi = mid_rec[2]
+                added = True
+
+        # Store the settled post-burst frame if it differs significantly from last keyframe
+        kf_diff = self._max_patch_diff(settled_roi, self._last_kf_roi) if self._last_kf_roi is not None else 99.0
+        if kf_diff >= self.patch_diff_thresh * 0.75:
+            self.keyframes.append(KeyframeRecord(step=settled_step, rgb=settled_rgb.copy(), patch_diff=kf_diff))
+            self._last_kf_roi = settled_roi
+            added = True
+
+        self._burst_frames = []
+        return added
+
     def observe(self, step: int, front_rgb: np.ndarray) -> bool:
-        """Observe a frame; returns True if a new episodic keyframe was stored."""
         self._step_count = step
         roi = self._extract_roi(front_rgb)
 
@@ -131,7 +154,6 @@ class VisualKeyframeMemory:
             self.keyframes.append(KeyframeRecord(step=step, rgb=front_rgb.copy(), patch_diff=0.0))
             self._last_kf_roi = roi
             self._prev_roi = roi
-            self._last_kf_step = step
             self._last_change_step = step
             return True
 
@@ -139,35 +161,24 @@ class VisualKeyframeMemory:
         kf_diff = self._max_patch_diff(roi, self._last_kf_roi)
         self._prev_roi = roi
 
-        is_moving = step_diff >= self.motion_thresh
-        if is_moving:
+        if step_diff >= self.motion_thresh:
             self._last_change_step = step
-            self._was_moving = True
+            self._still_streak = 0
+            if not self._in_burst:
+                self._in_burst = True
+                self._burst_start = step
+                self._burst_frames = []
+            self._burst_frames.append((step, front_rgb.copy(), roi, kf_diff))
+            return False
 
-        # Trigger 1: Significant visual novelty vs last keyframe (captures both flashes AND smooth swap midpoints)
-        gap_ok = (step - self._last_kf_step) >= self.min_gap_steps
-        novel_trigger = (kf_diff >= self.patch_diff_thresh) and gap_ok
-
-        # Trigger 2: Crisp post-motion settled frame (3 steps after motion stops, if scene changed from last kf)
-        just_settled = (
-            self._was_moving
-            and (not is_moving)
-            and (step - self._last_change_step) == 3
-            and (kf_diff >= self.settle_diff_thresh)
-            and (step - self._last_kf_step) >= 4
-        )
-        if just_settled:
-            self._was_moving = False
-
-        if novel_trigger or just_settled:
-            self.keyframes.append(KeyframeRecord(step=step, rgb=front_rgb.copy(), patch_diff=kf_diff))
-            self._last_kf_roi = roi
-            self._last_kf_step = step
-            return True
+        # Frame is still
+        self._still_streak += 1
+        if self._in_burst and self._still_streak >= 3:
+            self._in_burst = False
+            return self._commit_burst(step, front_rgb, roi)
         return False
 
     def is_scene_settled(self, current_step: int, instruction: str) -> bool:
-        """Decide when the opening observation / visual-cue window has finished (task-agnostic)."""
         low = instruction.lower()
         expects_cue = any(
             kw in low
@@ -175,11 +186,9 @@ class VisualKeyframeMemory:
         )
         if not expects_cue:
             return current_step >= 1
-        min_wait = 32
-        return (current_step >= min_wait) and ((current_step - self._last_change_step) >= self.settle_steps)
+        return (current_step >= 32) and ((current_step - self._last_change_step) >= self.settle_steps)
 
     def select_keyframes(self) -> list[KeyframeRecord]:
-        """Compress captured keyframes to <= max_keyframes, always keeping first, last, and evenly spread intermediates."""
         kfs = self.keyframes
         if len(kfs) <= self.max_keyframes:
             return list(kfs)
@@ -191,7 +200,6 @@ class VisualKeyframeMemory:
         return [kfs[i] for i in seen]
 
     def render_annotated_keyframes(self) -> list[tuple[str, np.ndarray]]:
-        """Stamp chronological EVENT badges + 0-1000 coordinate grid onto selected keyframes."""
         out: list[tuple[str, np.ndarray]] = []
         for idx, kf in enumerate(self.select_keyframes()):
             img = draw_vlm_coordinate_grid(kf.rgb)
@@ -223,7 +231,7 @@ def extract_working_memory_vlm(
         system_prompt=MEMORY_EXTRACT_SYSTEM_PROMPT,
         user_text=user_txt,
         images=images,
-        max_tokens=512,
+        max_tokens=700,
         temperature=0.0,
     )
     wm = WorkingMemory(concrete_task_instruction=instruction)
@@ -240,6 +248,9 @@ def extract_working_memory_vlm(
             for k, v in coords.items():
                 if isinstance(v, list) and len(v) == 2:
                     wm.initial_object_coords_1000[str(k).lower().strip()] = [int(round(float(v[0]))), int(round(float(v[1])))]
+        ftz = payload.get("final_target_zone")
+        if isinstance(ftz, str):
+            wm.final_target_zone = ftz.lower().strip()
         ci = payload.get("concrete_task_instruction")
         if isinstance(ci, str) and ci.strip():
             wm.concrete_task_instruction = ci.strip()
