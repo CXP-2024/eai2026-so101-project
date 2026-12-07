@@ -1,4 +1,4 @@
-"""Closed-loop evaluation runner for SO101-MemBench (M1, M3, M4, M5) with v3 EmbodiedSkillAgent."""
+"""Unified closed-loop evaluation runner for ALL 5 SO101-MemBench suites (M1-M5) via EmbodiedSkillAgent."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import tyro
 from eai_so101.envs.membench import (
     CountAndStopEnv,
     FlashCueSortEnv,
+    HiddenCupRetrieveEnv,
     OccludedReturnEnv,
     SimonSaysSequenceEnv,
 )
@@ -91,10 +92,13 @@ def _eval_task(
 
 
 def main(
-    pick_ckpt: str = "outputs/runs/vp_moe_pick_v3_360x480_d384/best.pt",
+    pick_ckpt: str = "outputs/runs/vp_moe_pick_v4_360x480_d384/best.pt",
     place_ckpt: str = "outputs/runs/vp_moe_place_v3_360x480_d384/best.pt",
-    out_dir: str = "outputs/eval/membench_v3",
+    out_dir: str = "outputs/eval/membench_unified",
     seeds: tuple[int, ...] = (0, 1, 2),
+    replan_every: int = 32,
+    temporal_ensemble: bool = False,
+    only: str = "all",
     api_key_file: str = "/root/paratera_key",
 ) -> None:
     os.environ["PARATERA_API_KEY"] = Path(api_key_file).read_text(encoding="utf-8").strip()
@@ -107,7 +111,8 @@ def main(
         place_ckpt=place_ckpt,
         vlm_client=client,
         device="cuda",
-        replan_every=32,
+        replan_every=replan_every,
+        temporal_ensemble=temporal_ensemble,
         window_k=2,
         max_retries_per_step=2,
         enforce_reachability=False,
@@ -116,40 +121,46 @@ def main(
         enable_memory=True,
     )
 
-    summary: dict[str, Any] = {"with_memory": {}, "memoryless_baseline": {}}
-    for tname, cls, ms in [
+    all_tasks = [
         ("M1_FlashCueSort", FlashCueSortEnv, 950),
+        ("M2_HiddenCupRetrieve", HiddenCupRetrieveEnv, 420),
         ("M3_OccludedReturn", OccludedReturnEnv, 950),
         ("M4_CountAndStop", CountAndStopEnv, 1250),
         ("M5_SimonSaysSequence", SimonSaysSequenceEnv, 950),
-    ]:
+    ]
+    selected = [t for t in all_tasks if only == "all" or only.lower() in t[0].lower()]
+
+    summary: dict[str, Any] = {"with_memory": {}, "memoryless_baseline": {}}
+    for tname, cls, ms in selected:
         print(f"\n=== [WITH MEMORY] {tname} ===", flush=True)
         res = _eval_task(agent_mem, cls, f"mem_{tname}", seeds=seeds, max_steps=ms)
         summary["with_memory"][tname] = res
         (out_path / f"mem_{tname}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
 
-    # Quick memoryless baseline on M1 & M5 (2 seeds each) for direct ablation
-    agent_nomem = EmbodiedSkillAgent.from_checkpoints(
-        pick_ckpt=pick_ckpt,
-        place_ckpt=place_ckpt,
-        vlm_client=client,
-        device="cuda",
-        replan_every=32,
-        window_k=2,
-        max_retries_per_step=2,
-        enforce_reachability=False,
-        free_place_mode="auto",
-        retract_on_retry="only_when_needed",
-        enable_memory=False,
-    )
-    for tname, cls, ms in [
-        ("M1_FlashCueSort", FlashCueSortEnv, 950),
-        ("M5_SimonSaysSequence", SimonSaysSequenceEnv, 950),
-    ]:
-        print(f"\n=== [MEMORYLESS BASELINE] {tname} ===", flush=True)
-        res = _eval_task(agent_nomem, cls, f"nomem_{tname}", seeds=seeds[:2], max_steps=ms, memoryless_skip_cue=True)
-        summary["memoryless_baseline"][tname] = res
-        (out_path / f"nomem_{tname}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    if only == "all":
+        # Quick memoryless baseline on M1 & M5 (2 seeds each) for direct ablation
+        agent_nomem = EmbodiedSkillAgent.from_checkpoints(
+            pick_ckpt=pick_ckpt,
+            place_ckpt=place_ckpt,
+            vlm_client=client,
+            device="cuda",
+            replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            window_k=2,
+            max_retries_per_step=2,
+            enforce_reachability=False,
+            free_place_mode="auto",
+            retract_on_retry="only_when_needed",
+            enable_memory=False,
+        )
+        for tname, cls, ms in [
+            ("M1_FlashCueSort", FlashCueSortEnv, 950),
+            ("M5_SimonSaysSequence", SimonSaysSequenceEnv, 950),
+        ]:
+            print(f"\n=== [MEMORYLESS BASELINE] {tname} ===", flush=True)
+            res = _eval_task(agent_nomem, cls, f"nomem_{tname}", seeds=seeds[:2], max_steps=ms, memoryless_skip_cue=True)
+            summary["memoryless_baseline"][tname] = res
+            (out_path / f"nomem_{tname}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
 
     (out_path / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"\n=== MEMBENCH_EVAL_DONE -> {out_path / 'summary.json'} ===", flush=True)

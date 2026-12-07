@@ -36,9 +36,12 @@ from eai_so101.vlm.verifier import VLMVerifier
 
 
 GROUNDING_SYSTEM_PROMPT = (
-    "You are a precise 2D visual grounding module for a tabletop SO-101 robot camera. "
-    "The image has a 0-1000 coordinate grid (x left->right, y top->bottom) with labeled ticks every 100 units. "
-    "Return each visible colored cube's bounding box [x1, y1, x2, y2] in 0-1000 normalized coordinates. "
+    "You are a precise 2D open-vocabulary visual grounding module for a tabletop SO-101 robot camera. "
+    "The image has a 0-1000 coordinate grid (x left->right, y top->bottom) with labeled ticks every 100 units "
+    "and zone headers (RIGHT ZONE on image-left, MIDDLE ZONE in center, LEFT ZONE on image-right). "
+    "For each requested tabletop object (colored cube, cup top handle, or described item), return its tight "
+    "graspable bounding box [x1, y1, x2, y2] in 0-1000 normalized coordinates. "
+    "For a cup or container with a top knob/handle, box the DARK TOP HANDLE/GRASP POINT tightly rather than the wide base. "
     "Return ONLY valid JSON."
 )
 
@@ -57,6 +60,8 @@ def build_default_skill_registry(
     place_ckpt: str | Path,
     device: str = "cuda",
     replan_every: int = 32,
+    temporal_ensemble: bool = False,
+    ensemble_m: float = 0.05,
     retract_steps: int = 14,
     enforce_reachability: bool = True,
 ) -> SkillRegistry:
@@ -68,6 +73,8 @@ def build_default_skill_registry(
             checkpoint_path=pick_ckpt,
             device=device,
             replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            ensemble_m=ensemble_m,
             text_encoder=shared_enc,
             enforce_reachability=enforce_reachability,
         )
@@ -77,6 +84,8 @@ def build_default_skill_registry(
             checkpoint_path=place_ckpt,
             device=device,
             replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            ensemble_m=ensemble_m,
             text_encoder=shared_enc,
         ),
         aliases=("place_in_zone", "place_on"),
@@ -144,6 +153,8 @@ class EmbodiedSkillAgent:
         vlm_client: ParateraVLMClient,
         device: str = "cuda",
         replan_every: int = 32,
+        temporal_ensemble: bool = False,
+        ensemble_m: float = 0.05,
         window_k: int = 2,
         retract_steps: int = 14,
         max_retries_per_step: int = 2,
@@ -158,6 +169,8 @@ class EmbodiedSkillAgent:
             place_ckpt=place_ckpt,
             device=device,
             replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            ensemble_m=ensemble_m,
             retract_steps=retract_steps,
             enforce_reachability=enforce_reachability,
         )
@@ -196,33 +209,40 @@ class EmbodiedSkillAgent:
             return self.steps[self.step_idx]
         return None
 
-    def _ground_cubes_vlm(self, front_rgb: np.ndarray, colors: list[str]) -> dict[str, tuple[float, float]]:
-        cols = sorted({c.lower().strip() for c in colors if c})
-        if not cols:
+    def _ground_objects_vlm(self, front_rgb: np.ndarray, targets: list[str]) -> dict[str, tuple[float, float]]:
+        """Open-vocabulary 2D visual grounding for any tabletop object (colored cubes, cup handles, etc.)."""
+        keys = sorted({t.lower().strip() for t in targets if t})
+        if not keys:
             return {}
-        schema_str = ", ".join(f'"{c}": [x1, y1, x2, y2]' for c in cols)
+        schema_str = ", ".join(f'"{k}": [x1, y1, x2, y2]' for k in keys)
         user_txt = (
-            f"Locate the following colored cubes in this tabletop image: {', '.join(cols)}. "
+            f"Locate each requested tabletop object in this image: {', '.join(keys)}. "
+            f"If an entry is a color name (e.g., red/green/blue/yellow), box that colored cube. "
+            f"If an entry describes a cup/container in a zone, box its top graspable handle tightly. "
             f"Return ONLY valid JSON with exact keys: {{{schema_str}}} in 0-1000 normalized coordinates."
         )
         payload, _, _, _ = self.client.chat_vision_json(
             system_prompt=GROUNDING_SYSTEM_PROMPT,
             user_text=user_txt,
             images=[("Front tabletop view with 0-1000 coordinate grid:", draw_vlm_coordinate_grid(front_rgb))],
-            max_tokens=320,
+            max_tokens=360,
             temperature=0.0,
         )
         out: dict[str, tuple[float, float]] = {}
         if isinstance(payload, dict):
-            for c in cols:
-                bb = payload.get(c)
+            for k in keys:
+                bb = payload.get(k)
                 if isinstance(bb, list) and len(bb) == 4:
                     x1, y1, x2, y2 = [float(v) for v in bb]
-                    out[c] = (
+                    out[k] = (
                         float(np.clip((x1 + x2) / 2000.0, 0.02, 0.98)),
                         float(np.clip((y1 + y2) / 2000.0, 0.02, 0.98)),
                     )
         return out
+
+    def _ground_cubes_vlm(self, front_rgb: np.ndarray, colors: list[str]) -> dict[str, tuple[float, float]]:
+        """Backward-compatible alias for `_ground_objects_vlm`."""
+        return self._ground_objects_vlm(front_rgb, colors)
 
     def _resolve_target_xy(
         self, obs: dict[str, Any], step: SubgoalStep, force_reground: bool = False

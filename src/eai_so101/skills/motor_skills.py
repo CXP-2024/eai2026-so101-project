@@ -21,6 +21,8 @@ class VisualPromptedSkill(PhysicalSkill):
         checkpoint_path: str | Path,
         device: str = "cuda",
         replan_every: int = 32,
+        temporal_ensemble: bool = False,
+        ensemble_m: float = 0.05,
         text_encoder: TextEncoderCache | None = None,
     ) -> None:
         self._spec = spec
@@ -28,6 +30,8 @@ class VisualPromptedSkill(PhysicalSkill):
             checkpoint_path=checkpoint_path,
             device=device,
             replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            ensemble_m=ensemble_m,
             text_encoder=text_encoder,
         )
         self._active_call: SkillCall | None = None
@@ -84,6 +88,8 @@ class PickSkill(VisualPromptedSkill):
         checkpoint_path: str | Path,
         device: str = "cuda",
         replan_every: int = 32,
+        temporal_ensemble: bool = False,
+        ensemble_m: float = 0.05,
         text_encoder: TextEncoderCache | None = None,
         enforce_reachability: bool = True,
     ) -> None:
@@ -116,6 +122,8 @@ class PickSkill(VisualPromptedSkill):
             checkpoint_path=checkpoint_path,
             device=device,
             replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            ensemble_m=ensemble_m,
             text_encoder=text_encoder,
         )
 
@@ -151,6 +159,8 @@ class PlaceSkill(VisualPromptedSkill):
         checkpoint_path: str | Path,
         device: str = "cuda",
         replan_every: int = 32,
+        temporal_ensemble: bool = False,
+        ensemble_m: float = 0.05,
         text_encoder: TextEncoderCache | None = None,
     ) -> None:
         spec = SkillSpec(
@@ -182,6 +192,8 @@ class PlaceSkill(VisualPromptedSkill):
             checkpoint_path=checkpoint_path,
             device=device,
             replan_every=replan_every,
+            temporal_ensemble=temporal_ensemble,
+            ensemble_m=ensemble_m,
             text_encoder=text_encoder,
         )
 

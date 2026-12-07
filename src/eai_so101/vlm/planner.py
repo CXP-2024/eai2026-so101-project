@@ -56,24 +56,24 @@ CAMERA & WORKSPACE CONVENTION (CRITICAL — READ CAREFULLY):
 - Top-left of the image is the ROBOT'S RIGHT ARM; the leftmost taped box is the ROBOT'S RIGHT ZONE (`right`).
 - Center taped box is the MIDDLE ZONE (`middle`).
 - Top-right of the image is the ROBOT'S LEFT ARM; the rightmost taped box is the ROBOT'S LEFT ZONE (`left`).
-- Every cube is 3.0 cm and colored `red`, `green`, `blue`, or `yellow`.
+- Tabletop objects may be 3.0 cm colored cubes (`red`, `green`, `blue`, `yellow`) OR other graspable objects (such as opaque gray cups/containers; specify a cup by its zone, e.g., `object_color="gray cup in left zone"`).
 
 ARM REACHABILITY & SKILL RULES:
-- `right` arm handles tasks in the `right` zone (including middle <-> right transfers, right-zone Lift, right-zone Stack).
-- `left` arm handles tasks in the `left` zone (middle <-> left transfers and left-zone Stack).
-- CRITICAL SAME-ARM RULE: In every `(pick -> place_in_zone)` or `(pick -> place_on)` pair for a cube, BOTH steps MUST use the SAME `arm` (`arm="left"` if destination zone is `"left"`; `arm="right"` if destination zone is `"right"`). Never pick with `right` arm and place with `left` arm!
+- `right` arm handles tasks in the `right` zone (including middle <-> right transfers, right-zone or middle-zone Lift, right-zone Stack).
+- `left` arm handles tasks in the `left` zone (middle <-> left transfers, left-zone Lift, and left-zone Stack).
+- CRITICAL SAME-ARM RULE: In every `(pick -> place_in_zone)` or `(pick -> place_on)` pair for an object, BOTH steps MUST use the SAME `arm` (`arm="left"` if destination zone is `"left"`; `arm="right"` if destination zone is `"right"`). Never pick with `right` arm and place with `left` arm!
 - Available atomic skills:
-  1. `"pick"`: grasp a cube and lift it clear off the table. Required fields: `arm`, `skill="pick"`, `object_color`, `expected_state`.
-  2. `"place_in_zone"`: transport and release a held cube into a zone (`left`, `middle`, or `right`). Required fields: `arm`, `skill="place_in_zone"`, `object_color`, `target_zone`, `slot` (`"front"`, `"back"`, or `"center"`), `expected_state`.
-  3. `"place_on"`: transport and stack a held cube squarely on top of a cube already resting in `target_zone`. Required fields: `arm`, `skill="place_on"`, `object_color`, `target_object`, `target_zone`, `expected_state`.
+  1. `"pick"`: grasp a target object (cube, cup handle, etc.) and lift it clear off the table. Required fields: `arm`, `skill="pick"`, `object_color` (semantic target description, e.g. `"red"` or `"gray cup in left zone"`), `expected_state`.
+  2. `"place_in_zone"`: transport and release a held object into a zone (`left`, `middle`, or `right`). Required fields: `arm`, `skill="place_in_zone"`, `object_color`, `target_zone`, `slot` (`"front"`, `"back"`, or `"center"`), `expected_state`.
+  3. `"place_on"`: transport and stack a held object squarely on top of a base object already resting in `target_zone`. Required fields: `arm`, `skill="place_on"`, `object_color`, `target_object`, `target_zone`, `expected_state`.
 
 ORDERING RULES FOR MULTI-OBJECT TASKS:
-- Each `"pick"` MUST be immediately followed by `"place_in_zone"` or `"place_on"` on the SAME cube before picking another cube (unless the instruction is Lift).
+- Each `"pick"` MUST be immediately followed by `"place_in_zone"` or `"place_on"` on the SAME object before picking another object (unless the instruction only asks to lift/uncover an object).
 - If placing TWO separate cubes side-by-side into the same zone (no stacking), assign `slot="front"` to the first cube and `slot="back"` to the second cube in that zone.
 - If STACKING cube A on top of cube B inside zone Z:
   - Look at the image! If B is ALREADY sitting in zone Z (e.g., single-arm Stack where both red and green start in `ROBOT RIGHT ZONE`), do NOT place B again! Output ONLY 2 steps: `pick` A, then `place_on` A onto `target_object=B` in zone Z.
   - If B is currently in the `MIDDLE ZONE` (e.g., LongSort L3), first `pick` B (with arm Z) and `place_in_zone` B into zone Z with `slot="center"`, THEN `pick` A (with arm Z) and `place_on` A onto `target_object=B` in zone Z.
-- For Lift ("Lift the red cube..."): output 1 step with `arm="right"`, `skill="pick"`, `object_color="red"`.
+- For Lift / Uncover ("Lift the red cube..." or "Lift the cup in the left zone..."): output 1 step with `skill="pick"`, `arm="left"` if the target is in the `left` zone else `arm="right"`, and `object_color` naming the exact object & zone (e.g., `"red"` or `"gray cup in left zone"`).
 
 CANONICAL EXAMPLES:
 1) Instruction: "Stack the red cube squarely on top of the green cube using the right arm." (both already in ROBOT RIGHT ZONE)

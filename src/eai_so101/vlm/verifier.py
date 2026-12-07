@@ -53,9 +53,9 @@ CAMERA & ZONE CONVENTION:
 VERIFICATION RULES:
 - Answer `satisfied=true` ONLY if the visual evidence clearly confirms the subgoal's `expected_state` has ALREADY been achieved.
 - For `pick`:
-  - The target colored cube MUST visibly be grasped between the active gripper jaws AND lifted above the tabletop (or moved up out of its initial table spot between t-1 and latest frame), AND gripper angle must be closed around the ~3cm cube (between 0.14 and 0.40 rad).
-  - If the gripper angle is <=0.13 rad (empty jaw contact) or >=0.42 rad (open), or the cube is still resting flat on the table, `satisfied=false`, `failure_mode="not_grasped"`.
-  - If the cube slipped out onto the table/zone, `satisfied=false`, `failure_mode="dropped"`.
+  - The target object (colored cube, cup/handle, or specified tabletop item) MUST visibly be grasped between the active gripper jaws AND lifted above the tabletop (or moved up out of its initial table spot between t-1 and latest frame), AND gripper angle must be closed around the object (between 0.14 and 0.42 rad for a 3cm cube, or between 0.08 and 0.42 rad for a slender cup handle when visibly lifted).
+  - If the gripper angle is >=0.42 rad (open), or <=0.13 rad with no object visibly lifted between the jaws, or the target object is still resting flat on the table, `satisfied=false`, `failure_mode="not_grasped"`.
+  - If the object slipped out onto the table/zone, `satisfied=false`, `failure_mode="dropped"`.
 - For `place_in_zone`:
   - The target colored cube MUST be visibly resting inside the specified target zone (`left`, `middle`, or `right`), AND the active gripper must NOT still be holding it (gripper either open >=0.42 rad OR parked empty at home <=0.13 rad clear of the cube).
   - If still held in midair, `satisfied=false`, `failure_mode="in_progress"` or `"dropped"`.

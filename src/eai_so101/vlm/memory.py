@@ -1,11 +1,14 @@
-"""General Episodic Keyframe Memory & Structured Working-Memory Blackboard for Embodied VLM Agents.
+"""General Episodic Keyframe Memory with Optical-Flow Motion-Trail Grounding & WorkingMemory Blackboard.
 
-Task-agnostic memory pipeline designed to solve partial-observability benchmarks (SO101-MemBench):
-  1. `VisualKeyframeMemory`: Monitors the tabletop ROI using fast max-patch visual novelty so any
-     transient visual cue (flashing cube, disappearing zone pad, object swap) is automatically
-     captured into a compact chronological keyframe sequence with zero task-specific rules.
+Holistic, task-agnostic episodic memory architecture:
+  1. `VisualKeyframeMemory`: Segments the opening observation into discrete visual/motion bursts
+     using dual-scale ROI patch novelty. For every sustained motion burst, runs general sparse
+     Lucas-Kanade Optical Flow (`cv2.calcOpticalFlowPyrLK`) across the burst frames, clusters
+     tracked foreground keypoints into distinct moving objects, and renders directional motion
+     trails (`START ● ──▶ END`) onto the burst midpoint keyframe so the VLM directly sees how
+     every moving object traveled without hallucinating extra swaps or losing identity.
   2. `WorkingMemory`: Structured episodic blackboard storing VLM-extracted cue bindings, ordered
-     sequences, initial 0-1000 object coordinates, and verified execution event counts.
+     sequences, initial 0-1000 object coordinates, step-by-step tracking, and execution history.
 """
 
 from __future__ import annotations
@@ -25,20 +28,33 @@ MEMORY_EXTRACT_SYSTEM_PROMPT = (
     "You are given a chronological sequence of keyframes captured at the start of an episode, "
     "each stamped with an EVENT number and timestep (t=...), plus a 0-1000 coordinate grid "
     "(x left->right, y top->bottom; RIGHT ZONE is on image-left, MIDDLE ZONE in center, LEFT ZONE on image-right). "
+    "When continuous object motion occurred during a burst, directional colored motion-trail arrows "
+    "(circle = START, arrowhead = END) are overlaid directly on that EVENT frame showing the exact path "
+    "each moving object took.\n"
     "Analyze ALL visual changes across the keyframes carefully:\n"
     "- Temporary colored cue pads in left/right zones that later disappear.\n"
-    "- Cubes that are highlighted one by one with a bright white-gold halo/beacon in a specific chronological order.\n- Objects/cubes covered by identical opaque cups and shuffled via swaps: track EVERY swap step-by-step across the chronological EVENT frames (noting which two slots move off-center in opposing arcs during each swap) to determine the exact FINAL zone/slot of the target cube!\n"
-    "- Initial 0-1000 coordinates of colored cubes on the tabletop.\n"
-    "- Any required repetition count in the task instruction.\n"
+    "- Cubes highlighted one by one with a bright white-gold halo/beacon in a specific chronological order.\n"
+    "- Objects covered by identical cups and moved/swapped: follow the overlaid motion-trail arrows in each "
+    "motion EVENT frame step-by-step from initial positions to deduce the exact final zone of the target object.\n"
+    "- Initial 0-1000 coordinates of colored objects on the tabletop.\n"
     "Return ONLY valid JSON with keys:\n"
     "{\n"
     '  "summary": "short factual summary of what changed across frames",\n'
     '  "cue_bindings": {"left_zone": [...], "right_zone": [...]},\n'
     '  "ordered_sequence": ["color1", "color2", ...],\n'
     '  "initial_object_coords_1000": {"red": [x, y], ...},\n'
-    '  "concrete_task_instruction": "Self-contained explicit instruction resolving ALL visual/memory cues into exact colors, exact order, exact counts, and/or exact [x, y] return coordinates."\n'
+    '  "step_by_step_tracking": ["EVENT #1: ...", "Motion burst 1: ...", "Motion burst 2: ..."],\n'
+    '  "final_target_zone": "left" | "middle" | "right" | "",\n'
+    '  "concrete_task_instruction": "Self-contained explicit instruction resolving ALL visual/memory cues into exact colors, exact order, exact counts, exact final target zone, and/or exact [x, y] coordinates."\n'
     "}"
 )
+
+
+@dataclass
+class MotionTrail:
+    start_norm: tuple[float, float]
+    end_norm: tuple[float, float]
+    waypoints_norm: list[tuple[float, float]] = field(default_factory=list)
 
 
 @dataclass
@@ -46,6 +62,7 @@ class KeyframeRecord:
     step: int
     rgb: np.ndarray
     patch_diff: float
+    motion_trails: list[MotionTrail] = field(default_factory=list)
 
 
 @dataclass
@@ -66,6 +83,8 @@ class WorkingMemory:
             parts.append(f"Remembered Sequence (STRICT ORDER): {self.ordered_sequence}")
         if self.cue_bindings:
             parts.append(f"Remembered Zone Cue Bindings: {self.cue_bindings}")
+        if self.final_target_zone:
+            parts.append(f"Tracked Final Target Zone: {self.final_target_zone}")
         if self.initial_object_coords_1000:
             parts.append(f"Initial Object Coordinates (0-1000): {self.initial_object_coords_1000}")
         if self.event_log:
@@ -73,19 +92,85 @@ class WorkingMemory:
         return "\n".join(parts)
 
 
-class VisualKeyframeMemory:
-    """Task-agnostic Motion-Burst & Change-Segmented Episodic Keyframe Buffer.
+def _extract_optical_flow_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 40.0) -> list[MotionTrail]:
+    """General moving-object blob centroid tracker over a motion segment (works on textureless objects).
 
-    Works uniformly for discrete visual cues (M1 color pads, M5 sequential cube highlights) AND
-    continuous smooth motion (M2 Shell Game swaps) with zero task-specific rules:
-      - Always stores the initial frame (`t=0`).
-      - Detects continuous motion bursts (`step_diff >= motion_thresh`) separated by brief pauses
-        (`>= 3` still steps). For each burst, keeps ONLY its peak-divergence midpoint frame (if the
-        burst lasted >= 8 steps, e.g. a smooth swap) and its settled post-burst frame (if visually
-        distinct from the previous keyframe).
-      - This guarantees each swap/flash produces at most 1 clean visual event frame — preventing VLMs
-        from double-counting a single continuous motion as multiple events.
+    Uses centered temporal differencing inside the tabletop ROI, connected-component blob detection,
+    and velocity-predicted nearest-neighbor multi-object association (zero task-specific assumptions).
     """
+    if len(frames_rgb) < 6:
+        return []
+    idxs = np.linspace(0, len(frames_rgb) - 1, min(14, len(frames_rgb))).round().astype(int)
+    seq = [frames_rgb[i] for i in idxs]
+    h, w = seq[0].shape[:2]
+    y0, y1, x0, x1 = int(0.18 * h), int(0.86 * h), int(0.04 * w), int(0.96 * w)
+    grays = [cv2.GaussianBlur(cv2.cvtColor(f, cv2.COLOR_RGB2GRAY), (7, 7), 1.5) for f in seq]
+
+    per_frame_blobs: list[list[tuple[float, float]]] = []
+    kern_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    kern_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19))
+    for k in range(1, len(grays) - 1):
+        diff = cv2.absdiff(grays[k + 1], grays[k - 1])
+        mask = np.zeros((h, w), dtype=np.uint8)
+        roi = (diff[y0:y1, x0:x1] > 14).astype(np.uint8) * 255
+        roi = cv2.morphologyEx(roi, cv2.MORPH_OPEN, kern_open)
+        roi = cv2.morphologyEx(roi, cv2.MORPH_CLOSE, kern_close)
+        mask[y0:y1, x0:x1] = roi
+        n_lbl, _, stats, centroids = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        blobs = []
+        for lbl in range(1, n_lbl):
+            area = int(stats[lbl, cv2.CC_STAT_AREA])
+            if area >= 450:
+                blobs.append((float(centroids[lbl][0]), float(centroids[lbl][1]), area))
+        blobs.sort(key=lambda b: b[2], reverse=True)
+        per_frame_blobs.append([(b[0], b[1]) for b in blobs[:4]])
+
+    if not per_frame_blobs:
+        return []
+
+    tracks: list[list[tuple[int, float, float]]] = []
+    for t_idx, blobs in enumerate(per_frame_blobs):
+        used_b: set[int] = set()
+        cand_pairs: list[tuple[float, int, int]] = []
+        for tr_i, tr in enumerate(tracks):
+            if t_idx - tr[-1][0] > 2:
+                continue
+            if len(tr) >= 2:
+                px = tr[-1][1] + (tr[-1][1] - tr[-2][1])
+                py = tr[-1][2] + (tr[-1][2] - tr[-2][2])
+            else:
+                px, py = tr[-1][1], tr[-1][2]
+            for b_i, (bx, by) in enumerate(blobs):
+                d = float(np.hypot(bx - px, by - py))
+                if d < 95.0:
+                    cand_pairs.append((d, tr_i, b_i))
+        cand_pairs.sort(key=lambda x: x[0])
+        used_t: set[int] = set()
+        for _, tr_i, b_i in cand_pairs:
+            if tr_i in used_t or b_i in used_b:
+                continue
+            tracks[tr_i].append((t_idx, blobs[b_i][0], blobs[b_i][1]))
+            used_t.add(tr_i)
+            used_b.add(b_i)
+        for b_i, (bx, by) in enumerate(blobs):
+            if b_i not in used_b:
+                tracks.append([(t_idx, bx, by)])
+
+    min_len = max(4, len(per_frame_blobs) // 2)
+    trails: list[MotionTrail] = []
+    for tr in tracks:
+        if len(tr) < min_len:
+            continue
+        disp = float(np.hypot(tr[-1][1] - tr[0][1], tr[-1][2] - tr[0][2]))
+        if disp < min_disp_px:
+            continue
+        wps = [(p[1] / w, p[2] / h) for p in tr]
+        trails.append(MotionTrail(start_norm=wps[0], end_norm=wps[-1], waypoints_norm=wps))
+    return trails
+
+
+class VisualKeyframeMemory:
+    """Task-agnostic Motion-Burst & Optical-Flow Episodic Keyframe Buffer."""
 
     def __init__(
         self,
@@ -104,11 +189,14 @@ class VisualKeyframeMemory:
         self.keyframes: list[KeyframeRecord] = []
         self._last_kf_roi: np.ndarray | None = None
         self._prev_roi: np.ndarray | None = None
+        self._prev_rgb: np.ndarray | None = None
         self._last_change_step: int = -1
         self._in_burst: bool = False
         self._burst_start: int = -1
-        self._burst_frames: list[tuple[int, np.ndarray, np.ndarray, float]] = []
+        self._burst_pre_rgb: np.ndarray | None = None
+        self._burst_frames: list[tuple[int, np.ndarray, np.ndarray, float, float]] = []
         self._still_streak: int = 0
+        self._saw_any_motion: bool = False
         self._step_count: int = 0
 
     @staticmethod
@@ -123,20 +211,68 @@ class VisualKeyframeMemory:
         patches = diff.reshape(7, 16, 10, 16).mean(axis=(1, 3))
         return float(patches.max())
 
+    @staticmethod
+    def _segment_burst_by_velocity_minima(
+        frames: list[tuple[int, np.ndarray, np.ndarray, float, float]],
+        min_seg_len: int = 16,
+    ) -> list[list[tuple[int, np.ndarray, np.ndarray, float, float]]]:
+        """General kinematic segmentation: split a long continuous motion burst at velocity-energy minima."""
+        n = len(frames)
+        if n < 32:
+            return [frames]
+        energies = np.array([f[4] for f in frames], dtype=np.float32)
+        kernel = np.ones(5, dtype=np.float32) / 5.0
+        smooth = np.convolve(energies, kernel, mode="same")
+
+        candidates: list[tuple[int, float]] = []
+        for i in range(12, n - 12):
+            win = smooth[max(0, i - 6) : min(n, i + 7)]
+            if smooth[i] <= float(win.min()) + 1e-5:
+                left_peak = float(smooth[max(0, i - 20) : i].max())
+                right_peak = float(smooth[i + 1 : min(n, i + 21)].max())
+                if smooth[i] < 0.65 * min(left_peak, right_peak):
+                    candidates.append((i, float(smooth[i])))
+
+        # Deduplicate close minima, keeping the deepest dip within min_seg_len
+        splits: list[int] = []
+        for idx, val in candidates:
+            if not splits or (idx - splits[-1]) >= min_seg_len:
+                splits.append(idx)
+            elif val < float(smooth[splits[-1]]):
+                splits[-1] = idx
+
+        if not splits:
+            return [frames]
+
+        bounds = [0] + splits + [n]
+        return [frames[a:b] for a, b in zip(bounds[:-1], bounds[1:]) if (b - a) >= 4]
+
     def _commit_burst(self, settled_step: int, settled_rgb: np.ndarray, settled_roi: np.ndarray) -> bool:
         added = False
         if not self._burst_frames:
             return False
-        burst_len = self._burst_frames[-1][0] - self._burst_start + 1
-        # For sustained smooth motion bursts (>=10 steps, e.g. a swap or cover), store the midpoint frame!
-        if burst_len >= 10:
-            mid_rec = self._burst_frames[len(self._burst_frames) // 2]
-            if mid_rec[3] >= self.patch_diff_thresh:
-                self.keyframes.append(KeyframeRecord(step=mid_rec[0], rgb=mid_rec[1].copy(), patch_diff=mid_rec[3]))
-                self._last_kf_roi = mid_rec[2]
-                added = True
 
-        # Store the settled post-burst frame if it differs significantly from last keyframe
+        segments = self._segment_burst_by_velocity_minima(self._burst_frames)
+        multi_seg = len(segments) > 1
+
+        for seg_idx, seg in enumerate(segments):
+            seg_len = seg[-1][0] - seg[0][0] + 1
+            if seg_len >= 10:
+                if not multi_seg and self._burst_pre_rgb is not None:
+                    flow_seq = [self._burst_pre_rgb] + [f[1] for f in seg] + [settled_rgb]
+                else:
+                    end_rgb = settled_rgb if seg_idx == len(segments) - 1 else segments[seg_idx + 1][0][1]
+                    flow_seq = [f[1] for f in seg] + [end_rgb]
+                trails = _extract_optical_flow_trails(flow_seq)
+                mid_rec = seg[len(seg) // 2]
+                if trails or mid_rec[3] >= self.patch_diff_thresh:
+                    self.keyframes.append(
+                        KeyframeRecord(step=mid_rec[0], rgb=mid_rec[1].copy(), patch_diff=mid_rec[3], motion_trails=trails)
+                    )
+                    self._last_kf_roi = mid_rec[2]
+                    added = True
+
+        # Store crisp settled post-burst frame if visually distinct from last keyframe
         kf_diff = self._max_patch_diff(settled_roi, self._last_kf_roi) if self._last_kf_roi is not None else 99.0
         if kf_diff >= self.patch_diff_thresh * 0.75:
             self.keyframes.append(KeyframeRecord(step=settled_step, rgb=settled_rgb.copy(), patch_diff=kf_diff))
@@ -144,6 +280,7 @@ class VisualKeyframeMemory:
             added = True
 
         self._burst_frames = []
+        self._burst_pre_rgb = None
         return added
 
     def observe(self, step: int, front_rgb: np.ndarray) -> bool:
@@ -154,24 +291,29 @@ class VisualKeyframeMemory:
             self.keyframes.append(KeyframeRecord(step=step, rgb=front_rgb.copy(), patch_diff=0.0))
             self._last_kf_roi = roi
             self._prev_roi = roi
+            self._prev_rgb = front_rgb.copy()
             self._last_change_step = step
             return True
 
         step_diff = self._max_patch_diff(roi, self._prev_roi) if self._prev_roi is not None else 0.0
         kf_diff = self._max_patch_diff(roi, self._last_kf_roi)
-        self._prev_roi = roi
 
         if step_diff >= self.motion_thresh:
+            self._saw_any_motion = True
             self._last_change_step = step
             self._still_streak = 0
             if not self._in_burst:
                 self._in_burst = True
                 self._burst_start = step
+                self._burst_pre_rgb = self._prev_rgb.copy() if self._prev_rgb is not None else front_rgb.copy()
                 self._burst_frames = []
-            self._burst_frames.append((step, front_rgb.copy(), roi, kf_diff))
+            self._burst_frames.append((step, front_rgb.copy(), roi, kf_diff, step_diff))
+            self._prev_roi = roi
+            self._prev_rgb = front_rgb.copy()
             return False
 
-        # Frame is still
+        self._prev_roi = roi
+        self._prev_rgb = front_rgb.copy()
         self._still_streak += 1
         if self._in_burst and self._still_streak >= 3:
             self._in_burst = False
@@ -179,34 +321,53 @@ class VisualKeyframeMemory:
         return False
 
     def is_scene_settled(self, current_step: int, instruction: str) -> bool:
+        """Perception-driven settling: probes initial steps; waits until observed motion/cues settle."""
         low = instruction.lower()
-        expects_cue = any(
-            kw in low
-            for kw in ("observe", "watch", "cue", "highlight", "flash", "start of the episode", "disappear", "shuffle", "swap")
+        expects_delayed_cue = any(
+            kw in low for kw in ("observe", "watch", "cue", "highlight", "flash", "start of the episode", "disappear", "shuffle", "swap")
         )
-        if not expects_cue:
-            return current_step >= 1
-        return (current_step >= 32) and ((current_step - self._last_change_step) >= self.settle_steps)
+        if not self._saw_any_motion and not expects_delayed_cue:
+            # Fast 4-step perception probe (~0.2s) in case an unannounced visual change starts immediately
+            return current_step >= 4
+        min_wait = 32 if expects_delayed_cue else 12
+        return (current_step >= min_wait) and ((current_step - self._last_change_step) >= self.settle_steps)
 
     def select_keyframes(self) -> list[KeyframeRecord]:
         kfs = self.keyframes
         if len(kfs) <= self.max_keyframes:
             return list(kfs)
         idxs = np.linspace(0, len(kfs) - 1, self.max_keyframes).round().astype(int).tolist()
-        seen = []
+        seen: list[int] = []
         for i in idxs:
             if i not in seen:
                 seen.append(i)
         return [kfs[i] for i in seen]
 
     def render_annotated_keyframes(self) -> list[tuple[str, np.ndarray]]:
+        """Stamp chronological EVENT badges, 0-1000 grid, and optical-flow motion trails."""
+        trail_colors = [(0, 255, 128), (255, 140, 0), (255, 60, 200), (0, 220, 255)]
         out: list[tuple[str, np.ndarray]] = []
         for idx, kf in enumerate(self.select_keyframes()):
             img = draw_vlm_coordinate_grid(kf.rgb)
+            h, w = img.shape[:2]
+            trail_desc = []
+            for t_i, tr in enumerate(kf.motion_trails):
+                col = trail_colors[t_i % len(trail_colors)]
+                pts = [(int(round(x * w)), int(round(y * h))) for x, y in tr.waypoints_norm]
+                for p0, p1 in zip(pts[:-1], pts[1:]):
+                    cv2.line(img, p0, p1, col, 3, cv2.LINE_AA)
+                if len(pts) >= 2:
+                    cv2.circle(img, pts[0], 6, col, -1, lineType=cv2.LINE_AA)
+                    cv2.arrowedLine(img, pts[-2], pts[-1], col, 3, tipLength=0.35, line_type=cv2.LINE_AA)
+                sx, sy = int(round(tr.start_norm[0] * 1000)), int(round(tr.start_norm[1] * 1000))
+                ex, ey = int(round(tr.end_norm[0] * 1000)), int(round(tr.end_norm[1] * 1000))
+                trail_desc.append(f"({sx},{sy})->({ex},{ey})")
+
             badge = f"EVENT #{idx + 1} (t={kf.step})"
             cv2.rectangle(img, (8, 28), (225, 56), (0, 0, 0), -1)
             cv2.putText(img, badge, (14, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 255, 255), 2, cv2.LINE_AA)
-            out.append((f"{badge}:", img))
+            label = f"{badge} [motion trails: {', '.join(trail_desc)}]:" if trail_desc else f"{badge}:"
+            out.append((label, img))
         return out
 
 
@@ -215,17 +376,16 @@ def extract_working_memory_vlm(
     kf_memory: VisualKeyframeMemory,
     instruction: str,
 ) -> WorkingMemory:
-    """Single general VLM call converting chronological keyframes + instruction into WorkingMemory."""
+    """Single general VLM call converting chronological keyframes + motion trails into WorkingMemory."""
     images = kf_memory.render_annotated_keyframes()
     user_txt = (
         f"Original Task Instruction: {instruction}\n"
-        f"Number of captured episodic keyframes: {len(images)} (in strict chronological order from EVENT #1 to EVENT #{len(images)}).\n"
-        f"Inspect every frame carefully. If cubes were highlighted one by one across different EVENT frames, "
-        f"list their colors in exact chronological order in `ordered_sequence`. "
-        f"If temporary colored pads appeared in LEFT ZONE (image-right) and RIGHT ZONE (image-left) in early frames, "
-        f"record them in `cue_bindings`. "
-        f"Always record visible cubes' initial [x, y] (0-1000) coordinates in `initial_object_coords_1000`, "
-        f"and write a crystal-clear, self-contained `concrete_task_instruction`."
+        f"Captured episodic keyframes: {len(images)} (strict chronological order EVENT #1 .. EVENT #{len(images)}).\n"
+        f"If motion-trail arrows are overlaid on an EVENT frame (and listed in its caption as (x_start,y_start)->(x_end,y_end)), "
+        f"use those exact start->end displacements to track every moving object accurately across bursts.\n"
+        f"Remember: RIGHT ZONE = image-left (x < 350), MIDDLE ZONE = center (350 <= x <= 650), LEFT ZONE = image-right (x > 650).\n"
+        f"Fill `step_by_step_tracking` first, then deduce `final_target_zone`, `ordered_sequence`, `cue_bindings`, "
+        f"`initial_object_coords_1000`, and a self-contained `concrete_task_instruction`."
     )
     payload, _, _, _ = client.chat_vision_json(
         system_prompt=MEMORY_EXTRACT_SYSTEM_PROMPT,

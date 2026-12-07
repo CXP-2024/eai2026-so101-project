@@ -26,7 +26,7 @@ from eai_so101.vlm.skill_agent import EmbodiedSkillAgent
 
 
 def _get_total_calls(client: Any) -> int:
-    for attr in ("stats", "usage"):
+    for attr in ("telemetry", "stats", "usage"):
         obj = getattr(client, attr, None)
         if obj is not None and hasattr(obj, "total_calls"):
             return int(obj.total_calls)

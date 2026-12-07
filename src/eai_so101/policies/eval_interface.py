@@ -22,6 +22,7 @@ class DeployPolicyConfig:
     action_horizon: int = 16
     replan_every: int = 8
     temporal_ensemble: bool = False
+    ensemble_m: float = 0.05
     vlm_model: str = "GLM-4.5V"
     async_verify: bool = True
     device: str = "cuda"
@@ -40,10 +41,16 @@ class RealACTPolicyRunner:
         checkpoint_path: str = "",
         real_checkpoints: dict[str, str] | None = None,
         device: str = "cuda",
+        temporal_ensemble: bool = False,
+        ensemble_m: float = 0.05,
     ) -> None:
         from eai_so101.policies.lang_act import LangACTConfig, LangACTPolicy, TextEncoderCache
 
         self.device = torch.device(device if torch.cuda.is_available() else "cpu")
+        self.temporal_ensemble = temporal_ensemble
+        self.ensemble_m = float(ensemble_m)
+        self._te_step: int = 0
+        self._te_history: list[tuple[int, np.ndarray]] = []
         self._ckpt_map: dict[str, str] = dict(real_checkpoints or {})
         if checkpoint_path and "default" not in self._ckpt_map:
             self._ckpt_map["default"] = checkpoint_path
@@ -64,6 +71,8 @@ class RealACTPolicyRunner:
                 self._text_enc = TextEncoderCache(model_name=cfg.text_model_name, device=str(self.device))
 
     def reset(self, **kwargs: Any) -> None:
+        self._te_step = 0
+        self._te_history.clear()
         return None
 
     def _select_key(self, prompt: str) -> str:
@@ -138,6 +147,20 @@ class RealACTPolicyRunner:
         with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
             pred_norm, _, _ = model(imgs_t, s_t, t_emb)
         pred = pred_norm[0].float().cpu().numpy() * stats["action_std"][None, :] + stats["action_mean"][None, :]
+        if self.temporal_ensemble and horizon == 1:
+            self._te_history.append((self._te_step, pred))
+            cutoff = self._te_step - len(pred) + 1
+            self._te_history = [(t0, c) for (t0, c) in self._te_history if t0 >= cutoff]
+            num = np.zeros(pred.shape[1], dtype=np.float64)
+            den = 0.0
+            for t0, c in self._te_history:
+                off = self._te_step - t0
+                if 0 <= off < len(c):
+                    w = float(np.exp(-self.ensemble_m * off))
+                    num += w * c[off]
+                    den += w
+            self._te_step += 1
+            return (num / max(den, 1e-8)).astype(np.float32)[None, :]
         if horizon <= len(pred):
             return pred[:horizon].astype(np.float32)
         pad = np.repeat(pred[-1:], horizon - len(pred), axis=0)
@@ -175,6 +198,8 @@ class DeployableSO101Policy:
                 checkpoint_path=config.checkpoint_path,
                 real_checkpoints=config.real_checkpoints,
                 device=config.device,
+                temporal_ensemble=config.temporal_ensemble,
+                ensemble_m=config.ensemble_m,
             )
         elif config.backend == "hierarchical_vlm":
             from eai_so101.policies.hierarchical import HierarchicalVLMPolicy
@@ -205,6 +230,8 @@ class DeployableSO101Policy:
                 vlm_client=client,
                 device=config.device,
                 replan_every=config.replan_every,
+                temporal_ensemble=config.temporal_ensemble,
+                ensemble_m=config.ensemble_m,
             )
         else:
             raise ValueError(f"Unknown backend: {config.backend}")
