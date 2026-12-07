@@ -18,7 +18,7 @@ from eai_so101.envs.membench import (
     OccludedReturnEnv,
     SimonSaysSequenceEnv,
 )
-from eai_so101.vlm.client import ParateraVLMClient
+from eai_so101.vlm.client import ParateraVLMClient, read_api_key_file
 from eai_so101.vlm.skill_agent import EmbodiedSkillAgent
 
 
@@ -101,7 +101,7 @@ def main(
     only: str = "all",
     api_key_file: str = "/root/paratera_key",
 ) -> None:
-    os.environ["PARATERA_API_KEY"] = Path(api_key_file).read_text(encoding="utf-8").strip()
+    os.environ["PARATERA_API_KEY"] = read_api_key_file(api_key_file)
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
     client = ParateraVLMClient()

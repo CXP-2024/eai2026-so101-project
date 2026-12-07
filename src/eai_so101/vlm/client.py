@@ -29,6 +29,16 @@ DEFAULT_FALLBACK_CHAIN: tuple[str, ...] = (
 )
 
 
+def read_api_key_file(path: str | Path) -> str:
+    """Read the active API key from a text file, ignoring blank lines and `#` comments."""
+    lines = [
+        ln.strip()
+        for ln in Path(path).read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+    return lines[-1] if lines else ""
+
+
 def resolve_paratera_api_key(explicit_key: str | None = None) -> str:
     """Locate Paratera API key from explicit arg, env var, or known local secret paths."""
     if explicit_key and explicit_key.strip():
@@ -38,6 +48,7 @@ def resolve_paratera_api_key(explicit_key: str | None = None) -> str:
         if val:
             return val
     candidates = [
+        Path("/root/paratera_key"),
         Path("/root/.para_api_key"),
         Path.home() / ".para_api_key",
         Path.home() / ".ssh" / "para_api_key",
@@ -46,7 +57,7 @@ def resolve_paratera_api_key(explicit_key: str | None = None) -> str:
     for p in candidates:
         try:
             if p.is_file():
-                txt = p.read_text(encoding="utf-8").strip()
+                txt = read_api_key_file(p)
                 if txt:
                     return txt
         except OSError:

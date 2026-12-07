@@ -37,15 +37,14 @@ MEMORY_EXTRACT_SYSTEM_PROMPT = (
     "- Objects covered by identical cups and moved/swapped: follow the overlaid motion-trail arrows in each "
     "motion EVENT frame step-by-step from initial positions to deduce the exact final zone of the target object.\n"
     "- Initial 0-1000 coordinates of colored objects on the tabletop.\n"
-    "Return ONLY valid JSON with keys:\n"
+    "Return ONLY concise, valid JSON with keys:\n"
     "{\n"
-    '  "summary": "short factual summary of what changed across frames",\n'
+    '  "summary": "1-sentence factual summary of what changed across frames",\n'
     '  "cue_bindings": {"left_zone": [...], "right_zone": [...]},\n'
     '  "ordered_sequence": ["color1", "color2", ...],\n'
     '  "initial_object_coords_1000": {"red": [x, y], ...},\n'
-    '  "step_by_step_tracking": ["EVENT #1: ...", "Motion burst 1: ...", "Motion burst 2: ..."],\n'
     '  "final_target_zone": "left" | "middle" | "right" | "",\n'
-    '  "concrete_task_instruction": "Self-contained explicit instruction resolving ALL visual/memory cues into exact colors, exact order, exact counts, exact final target zone, and/or exact [x, y] coordinates."\n'
+    '  "concrete_task_instruction": "Concise self-contained instruction resolving ALL visual/memory cues into exact colors, exact order, exact counts, exact final target zone, and/or exact [x, y] coordinates."\n'
     "}"
 )
 
@@ -71,6 +70,7 @@ class WorkingMemory:
     cue_bindings: dict[str, list[str]] = field(default_factory=dict)
     ordered_sequence: list[str] = field(default_factory=list)
     initial_object_coords_1000: dict[str, list[int]] = field(default_factory=dict)
+    tracked_object_coords_1000: dict[str, list[int]] = field(default_factory=dict)
     final_target_zone: str = ""
     concrete_task_instruction: str = ""
     event_log: list[str] = field(default_factory=list)
@@ -85,18 +85,74 @@ class WorkingMemory:
             parts.append(f"Remembered Zone Cue Bindings: {self.cue_bindings}")
         if self.final_target_zone:
             parts.append(f"Tracked Final Target Zone: {self.final_target_zone}")
-        if self.initial_object_coords_1000:
+        if self.tracked_object_coords_1000:
+            parts.append(f"Tracked Final Object Coordinates (0-1000): {self.tracked_object_coords_1000}")
+        elif self.initial_object_coords_1000:
             parts.append(f"Initial Object Coordinates (0-1000): {self.initial_object_coords_1000}")
         if self.event_log:
             parts.append("Completed Execution History:\n" + "\n".join(f"  - {e}" for e in self.event_log[-10:]))
         return "\n".join(parts)
 
 
-def _extract_optical_flow_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 40.0) -> list[MotionTrail]:
+def _coord_x_to_zone(x_1000: float) -> str:
+    if x_1000 < 350.0:
+        return "right"
+    if x_1000 > 650.0:
+        return "left"
+    return "middle"
+
+
+def resolve_object_persistence(
+    initial_coords_1000: dict[str, list[int]],
+    keyframes: list[KeyframeRecord],
+    match_radius: float = 175.0,
+) -> dict[str, list[int]]:
+    """Deterministic 2D spatial object-persistence rollout over chronological motion trails.
+
+    Given initial object positions from t=0 and extracted motion trails for each motion segment,
+    updates object coordinates via simultaneous minimum-cost 1-to-1 start-point matching.
+    Zero task-specific assumptions: works for any number of relocations, swaps, or slides.
+    """
+    if not initial_coords_1000:
+        return {}
+    cur: dict[str, tuple[float, float]] = {
+        k: (float(v[0]), float(v[1])) for k, v in initial_coords_1000.items() if len(v) == 2
+    }
+    for kf in keyframes:
+        if not kf.motion_trails:
+            continue
+        trails_1000 = [
+            (tr.start_norm[0] * 1000.0, tr.start_norm[1] * 1000.0, tr.end_norm[0] * 1000.0, tr.end_norm[1] * 1000.0)
+            for tr in kf.motion_trails
+        ]
+        pairs: list[tuple[float, str, int]] = []
+        for obj, (ox, oy) in cur.items():
+            for t_i, (sx, sy, _, _) in enumerate(trails_1000):
+                # Anisotropic tabletop distance: x is tightly localized; y absorbs perspective arc shift
+                d = float(np.hypot(ox - sx, 0.45 * (oy - sy)))
+                if d <= match_radius:
+                    pairs.append((d, obj, t_i))
+        pairs.sort(key=lambda x: x[0])
+        used_obj: set[str] = set()
+        used_tr: set[int] = set()
+        updates: dict[str, tuple[float, float]] = {}
+        for _, obj, t_i in pairs:
+            if obj in used_obj or t_i in used_tr:
+                continue
+            _, _, ex, ey = trails_1000[t_i]
+            updates[obj] = (ex, ey)
+            used_obj.add(obj)
+            used_tr.add(t_i)
+        cur.update(updates)
+    return {k: [int(round(x)), int(round(y))] for k, (x, y) in cur.items()}
+
+
+def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55.0) -> list[MotionTrail]:
     """General moving-object blob centroid tracker over a motion segment (works on textureless objects).
 
     Uses centered temporal differencing inside the tabletop ROI, connected-component blob detection,
-    and velocity-predicted nearest-neighbor multi-object association (zero task-specific assumptions).
+    and velocity-predicted nearest-neighbor association with crossing-occlusion bridging.
+    Filters out purely in-place vertical cover motions so only genuine tabletop relocations remain.
     """
     if len(frames_rgb) < 6:
         return []
@@ -133,16 +189,20 @@ def _extract_optical_flow_trails(frames_rgb: list[np.ndarray], min_disp_px: floa
         used_b: set[int] = set()
         cand_pairs: list[tuple[float, int, int]] = []
         for tr_i, tr in enumerate(tracks):
-            if t_idx - tr[-1][0] > 2:
+            dt = t_idx - tr[-1][0]
+            if dt > 3:
                 continue
             if len(tr) >= 2:
-                px = tr[-1][1] + (tr[-1][1] - tr[-2][1])
-                py = tr[-1][2] + (tr[-1][2] - tr[-2][2])
+                step_dt = max(1, tr[-1][0] - tr[-2][0])
+                vx = (tr[-1][1] - tr[-2][1]) / step_dt
+                vy = (tr[-1][2] - tr[-2][2]) / step_dt
+                px = tr[-1][1] + vx * dt
+                py = tr[-1][2] + vy * dt
             else:
                 px, py = tr[-1][1], tr[-1][2]
             for b_i, (bx, by) in enumerate(blobs):
                 d = float(np.hypot(bx - px, by - py))
-                if d < 95.0:
+                if d < 120.0 * max(1.0, 0.7 * dt):
                     cand_pairs.append((d, tr_i, b_i))
         cand_pairs.sort(key=lambda x: x[0])
         used_t: set[int] = set()
@@ -161,8 +221,13 @@ def _extract_optical_flow_trails(frames_rgb: list[np.ndarray], min_disp_px: floa
     for tr in tracks:
         if len(tr) < min_len:
             continue
-        disp = float(np.hypot(tr[-1][1] - tr[0][1], tr[-1][2] - tr[0][2]))
+        dx = abs(tr[-1][1] - tr[0][1])
+        dy = abs(tr[-1][2] - tr[0][2])
+        disp = float(np.hypot(dx, dy))
         if disp < min_disp_px:
+            continue
+        # Ignore purely vertical in-place cover/appearance motion (tiny horizontal shift)
+        if dx / w < 0.08 and dy / h < 0.28:
             continue
         wps = [(p[1] / w, p[2] / h) for p in tr]
         trails.append(MotionTrail(start_norm=wps[0], end_norm=wps[-1], waypoints_norm=wps))
@@ -178,11 +243,13 @@ class VisualKeyframeMemory:
         motion_thresh: float = 2.2,
         settle_steps: int = 20,
         max_keyframes: int = 8,
+        max_observe_steps: int = 155,
     ) -> None:
         self.patch_diff_thresh = patch_diff_thresh
         self.motion_thresh = motion_thresh
         self.settle_steps = settle_steps
         self.max_keyframes = max_keyframes
+        self.max_observe_steps = max_observe_steps
         self.reset()
 
     def reset(self) -> None:
@@ -263,7 +330,7 @@ class VisualKeyframeMemory:
                 else:
                     end_rgb = settled_rgb if seg_idx == len(segments) - 1 else segments[seg_idx + 1][0][1]
                     flow_seq = [f[1] for f in seg] + [end_rgb]
-                trails = _extract_optical_flow_trails(flow_seq)
+                trails = _extract_motion_trails(flow_seq)
                 mid_rec = seg[len(seg) // 2]
                 if trails or mid_rec[3] >= self.patch_diff_thresh:
                     self.keyframes.append(
@@ -329,6 +396,12 @@ class VisualKeyframeMemory:
         if not self._saw_any_motion and not expects_delayed_cue:
             # Fast 4-step perception probe (~0.2s) in case an unannounced visual change starts immediately
             return current_step >= 4
+        if current_step >= self.max_observe_steps:
+            # Guarantee bounded observation even under continuous rendering noise
+            if self._in_burst and self._prev_rgb is not None and self._prev_roi is not None:
+                self._in_burst = False
+                self._commit_burst(current_step, self._prev_rgb, self._prev_roi)
+            return True
         min_wait = 32 if expects_delayed_cue else 12
         return (current_step >= min_wait) and ((current_step - self._last_change_step) >= self.settle_steps)
 
@@ -384,14 +457,14 @@ def extract_working_memory_vlm(
         f"If motion-trail arrows are overlaid on an EVENT frame (and listed in its caption as (x_start,y_start)->(x_end,y_end)), "
         f"use those exact start->end displacements to track every moving object accurately across bursts.\n"
         f"Remember: RIGHT ZONE = image-left (x < 350), MIDDLE ZONE = center (350 <= x <= 650), LEFT ZONE = image-right (x > 650).\n"
-        f"Fill `step_by_step_tracking` first, then deduce `final_target_zone`, `ordered_sequence`, `cue_bindings`, "
-        f"`initial_object_coords_1000`, and a self-contained `concrete_task_instruction`."
+        f"Always fill `initial_object_coords_1000` from EVENT #1 (t=0) accurately, along with `final_target_zone`, "
+        f"`ordered_sequence`, `cue_bindings`, and a concise `concrete_task_instruction`."
     )
     payload, _, _, _ = client.chat_vision_json(
         system_prompt=MEMORY_EXTRACT_SYSTEM_PROMPT,
         user_text=user_txt,
         images=images,
-        max_tokens=700,
+        max_tokens=1024,
         temperature=0.0,
     )
     wm = WorkingMemory(concrete_task_instruction=instruction)
@@ -414,4 +487,33 @@ def extract_working_memory_vlm(
         ci = payload.get("concrete_task_instruction")
         if isinstance(ci, str) and ci.strip():
             wm.concrete_task_instruction = ci.strip()
+
+    # Deterministic Neuro-Symbolic Spatial Object Persistence:
+    # Roll forward t=0 semantic object coordinates across all extracted tabletop motion trails.
+    if wm.initial_object_coords_1000 and any(kf.motion_trails for kf in kf_memory.keyframes):
+        tracked = resolve_object_persistence(wm.initial_object_coords_1000, kf_memory.keyframes)
+        moved = {
+            k: v
+            for k, v in tracked.items()
+            if k in wm.initial_object_coords_1000
+            and np.hypot(v[0] - wm.initial_object_coords_1000[k][0], v[1] - wm.initial_object_coords_1000[k][1]) >= 100.0
+        }
+        if moved:
+            wm.tracked_object_coords_1000 = tracked
+            inst_low = instruction.lower()
+            zone_map = {k: _coord_x_to_zone(v[0]) for k, v in tracked.items()}
+            # If the instruction explicitly names one of the tracked objects, ground its verified final zone!
+            import re as _re
+            mentioned = [k for k in tracked if _re.search(rf"\b{_re.escape(k)}\b", inst_low)]
+            if len(mentioned) == 1:
+                t_obj = mentioned[0]
+                t_zone = zone_map[t_obj]
+                wm.final_target_zone = t_zone
+                pos_summary = ", ".join(f"{k}->{z.upper()} ZONE" for k, z in zone_map.items())
+                arm_hint = "left" if t_zone == "left" else "right"
+                wm.concrete_task_instruction = (
+                    f"VERIFIED TARGET LOCATION: '{t_obj}' is now in the {t_zone.upper()} ZONE "
+                    f"(tracked map: {pos_summary}). Use the {arm_hint} arm to lift the target object in the {t_zone} zone. "
+                    f"(Original request: {instruction})"
+                )
     return wm

@@ -21,7 +21,7 @@ import tyro
 
 from eai_so101.envs.longsort import LongSortL1Env, LongSortL2Env, LongSortL3Env
 from eai_so101.skills.base import SkillCall
-from eai_so101.vlm.client import ParateraVLMClient
+from eai_so101.vlm.client import ParateraVLMClient, read_api_key_file
 from eai_so101.vlm.skill_agent import EmbodiedSkillAgent
 
 
@@ -225,7 +225,7 @@ def main(
     api_key_file: str = "/root/paratera_key",
     only: str = "all",  # "all" | "targeted" | "longsort"
 ) -> None:
-    os.environ["PARATERA_API_KEY"] = Path(api_key_file).read_text(encoding="utf-8").strip()
+    os.environ["PARATERA_API_KEY"] = read_api_key_file(api_key_file)
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 

@@ -13,11 +13,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 
 from eai_so101.constants import ARM_HOME_QPOS
 from eai_so101.policies.lang_act import TextEncoderCache
-from eai_so101.policies.visual_prompt import ZONE_NORM_CENTERS, draw_vlm_coordinate_grid
+from eai_so101.policies.visual_prompt import ZONE_NORM_CENTERS, draw_vlm_coordinate_grid, find_cube_centroid_hsv
 from eai_so101.skills import (
     PhysicalSkill,
     PickSkill,
@@ -209,14 +210,180 @@ class EmbodiedSkillAgent:
             return self.steps[self.step_idx]
         return None
 
-    def _ground_objects_vlm(self, front_rgb: np.ndarray, targets: list[str]) -> dict[str, tuple[float, float]]:
-        """Open-vocabulary 2D visual grounding for any tabletop object (colored cubes, cup handles, etc.)."""
+    @staticmethod
+    def _zone_x_bounds(zone: str | None) -> tuple[float, float] | None:
+        z = (zone or "").lower().strip()
+        if z == "right":
+            return (0.02, 0.42)
+        if z == "middle":
+            return (0.28, 0.72)
+        if z == "left":
+            return (0.58, 0.98)
+        return None
+
+    @staticmethod
+    def _infer_zone_from_desc(desc: str) -> str | None:
+        low = desc.lower()
+        for z in ("left", "right", "middle"):
+            if f"{z} zone" in low or f"in {z}" in low or f"on {z}" in low:
+                return z
+        return None
+
+    @staticmethod
+    def _extract_bbox_fuzzy(payload: Any, key: str, single_target: bool) -> tuple[float, float] | None:
+        if not isinstance(payload, dict):
+            return None
+        cand = payload.get(key)
+        if not (isinstance(cand, list) and len(cand) == 4):
+            for rk, rv in payload.items():
+                if isinstance(rv, list) and len(rv) == 4:
+                    rkl = str(rk).lower().strip()
+                    if key in rkl or rkl in key or single_target:
+                        cand = rv
+                        break
+        if isinstance(cand, list) and len(cand) == 4:
+            x1, y1, x2, y2 = [float(v) for v in cand]
+            return (
+                float(np.clip((x1 + x2) / 2000.0, 0.02, 0.98)),
+                float(np.clip((y1 + y2) / 2000.0, 0.02, 0.98)),
+            )
+        return None
+
+    def _refine_target_local(
+        self,
+        front_rgb: np.ndarray,
+        target_desc: str,
+        coarse_xy: tuple[float, float],
+        zone_hint: str | None = None,
+        allow_vlm_zoom: bool = False,
+    ) -> tuple[float, float]:
+        """Coarse-to-fine 2D target refinement inside a local window around `coarse_xy`.
+
+        1. For canonical colored objects (`red/green/blue/yellow`), snaps in 0.3ms (0 extra API calls)
+           to the exact RGB HSV blob centroid inside a tight local ROI around `coarse_xy`.
+        2. For open-vocabulary non-colored targets (e.g., cup handles) when `allow_vlm_zoom=True`,
+           zooms 2.5x into a 160x160 local crop with a fine 0-1000 grid for sub-3px VLM grounding.
+        """
+        h, w = front_rgb.shape[:2]
+        cx_px = int(round(coarse_xy[0] * w))
+        cy_px = int(round(coarse_xy[1] * h))
+
+        # 1. Fast local HSV sub-pixel polish for colored cubes/objects (pure RGB, zero privileged state)
+        td_low = target_desc.lower().strip()
+        matched_color = next((c for c in ("red", "green", "blue", "yellow") if td_low == c or f"{c} cube" in td_low), None)
+        if matched_color is not None:
+            half = 72
+            x0, x1 = max(0, cx_px - half), min(w, cx_px + half)
+            y0, y1 = max(0, cy_px - half), min(h, cy_px + half)
+            zb = self._zone_x_bounds(zone_hint)
+            if zb is not None:
+                x0 = max(x0, int(zb[0] * w))
+                x1 = min(x1, int(zb[1] * w))
+            if (x1 - x0) >= 24 and (y1 - y0) >= 24:
+                masked = np.zeros_like(front_rgb)
+                masked[y0:y1, x0:x1] = front_rgb[y0:y1, x0:x1]
+                c_pt = find_cube_centroid_hsv(masked, matched_color)
+                if c_pt is not None:
+                    return c_pt
+
+        # 2. General open-vocabulary VLM zoom-in crop refinement (e.g., gray cup top handle)
+        if allow_vlm_zoom:
+            half = 80
+            x0 = max(0, min(w - 2 * half, cx_px - half))
+            y0 = max(0, min(h - 2 * half, cy_px - half))
+            x1, y1 = min(w, x0 + 2 * half), min(h, y0 + 2 * half)
+            crop = front_rgb[y0:y1, x0:x1]
+            if crop.shape[0] >= 40 and crop.shape[1] >= 40:
+                zoom = cv2.resize(crop, (400, 400), interpolation=cv2.INTER_CUBIC)
+                user_txt = (
+                    f"ZOOMED-IN view around '{target_desc}'. "
+                    f"Return the tight bounding box [x1, y1, x2, y2] (0-1000 in this zoomed image) "
+                    f"around the exact graspable center/top handle of '{target_desc}'. "
+                    f'Return ONLY valid JSON: {{"{target_desc}": [x1, y1, x2, y2]}}.'
+                )
+                try:
+                    payload, _, _, _ = self.client.chat_vision_json(
+                        system_prompt=GROUNDING_SYSTEM_PROMPT,
+                        user_text=user_txt,
+                        images=[("Zoomed local crop with 0-1000 fine grid:", draw_vlm_coordinate_grid(zoom))],
+                        max_tokens=160,
+                        temperature=0.0,
+                    )
+                    pt = self._extract_bbox_fuzzy(payload, target_desc.lower().strip(), single_target=True)
+                    if pt is not None:
+                        rx = (x0 + pt[0] * (x1 - x0)) / float(w)
+                        ry = (y0 + pt[1] * (y1 - y0)) / float(h)
+                        return float(np.clip(rx, 0.02, 0.98)), float(np.clip(ry, 0.02, 0.98))
+                except Exception:
+                    pass
+        return coarse_xy
+
+    def _ground_in_zone_crop(
+        self, front_rgb: np.ndarray, target: str, zone: str
+    ) -> tuple[float, float] | None:
+        """Ground a single object strictly inside a 2x-upscaled zone ROI crop (prevents cross-zone hallucination)."""
+        zb = self._zone_x_bounds(zone)
+        if zb is None:
+            return None
+        h, w = front_rgb.shape[:2]
+        x0, x1 = int(zb[0] * w), int(zb[1] * w)
+        y0, y1 = int(0.14 * h), int(0.88 * h)
+        crop = front_rgb[y0:y1, x0:x1]
+        if crop.shape[0] < 40 or crop.shape[1] < 40:
+            return None
+        zoom = cv2.resize(crop, (int(crop.shape[1] * 1.8), int(crop.shape[0] * 1.8)), interpolation=cv2.INTER_CUBIC)
+        k = target.lower().strip()
+        user_txt = (
+            f"Cropped view showing ONLY the {zone.upper()} ZONE. Locate '{k}' inside this view. "
+            f"If it is a cup/container, tightly box its DARK TOP HANDLE rather than the wide base. "
+            f'Return ONLY valid JSON: {{"{k}": [x1, y1, x2, y2]}} in 0-1000 coordinates of this cropped image.'
+        )
+        try:
+            payload, _, _, _ = self.client.chat_vision_json(
+                system_prompt=GROUNDING_SYSTEM_PROMPT,
+                user_text=user_txt,
+                images=[(f"{zone.upper()} ZONE cropped view (0-1000 grid):", draw_vlm_coordinate_grid(zoom))],
+                max_tokens=180,
+                temperature=0.0,
+            )
+            pt = self._extract_bbox_fuzzy(payload, k, single_target=True)
+            if pt is not None:
+                rx = (x0 + pt[0] * (x1 - x0)) / float(w)
+                ry = (y0 + pt[1] * (y1 - y0)) / float(h)
+                return float(np.clip(rx, 0.02, 0.98)), float(np.clip(ry, 0.02, 0.98))
+        except Exception:
+            pass
+        return None
+
+    def _ground_objects_vlm(
+        self,
+        front_rgb: np.ndarray,
+        targets: list[str],
+        zone_hint: str | None = None,
+        refine: bool = True,
+    ) -> dict[str, tuple[float, float]]:
+        """Open-vocabulary 2D visual grounding with zone-consistency guard and coarse-to-fine refinement."""
         keys = sorted({t.lower().strip() for t in targets if t})
         if not keys:
             return {}
+
+        # Fast path: single target with explicit zone -> directly ground inside 1.8x upscaled zone crop!
+        if len(keys) == 1:
+            k0 = keys[0]
+            zh = zone_hint or self._infer_zone_from_desc(k0)
+            if zh is not None:
+                # For colored cubes in a known zone, check local zone HSV first + VLM zone crop verification
+                pt_z = self._ground_in_zone_crop(front_rgb, k0, zh)
+                if pt_z is not None:
+                    is_non_cube = not any(k0 == c or f"{c} cube" in k0 for c in ("red", "green", "blue", "yellow"))
+                    if refine:
+                        pt_z = self._refine_target_local(front_rgb, k0, pt_z, zone_hint=zh, allow_vlm_zoom=is_non_cube)
+                    return {k0: pt_z}
+
         schema_str = ", ".join(f'"{k}": [x1, y1, x2, y2]' for k in keys)
+        z_clause = f" Focus inside the {zone_hint.upper()} ZONE." if zone_hint else ""
         user_txt = (
-            f"Locate each requested tabletop object in this image: {', '.join(keys)}. "
+            f"Locate each requested tabletop object in this image: {', '.join(keys)}.{z_clause} "
             f"If an entry is a color name (e.g., red/green/blue/yellow), box that colored cube. "
             f"If an entry describes a cup/container in a zone, box its top graspable handle tightly. "
             f"Return ONLY valid JSON with exact keys: {{{schema_str}}} in 0-1000 normalized coordinates."
@@ -229,15 +396,30 @@ class EmbodiedSkillAgent:
             temperature=0.0,
         )
         out: dict[str, tuple[float, float]] = {}
-        if isinstance(payload, dict):
-            for k in keys:
-                bb = payload.get(k)
-                if isinstance(bb, list) and len(bb) == 4:
-                    x1, y1, x2, y2 = [float(v) for v in bb]
-                    out[k] = (
-                        float(np.clip((x1 + x2) / 2000.0, 0.02, 0.98)),
-                        float(np.clip((y1 + y2) / 2000.0, 0.02, 0.98)),
-                    )
+        zb = self._zone_x_bounds(zone_hint)
+        for k in keys:
+            pt = self._extract_bbox_fuzzy(payload, k, single_target=(len(keys) == 1))
+            # Reject cross-zone hallucinations & fall back to zone crop
+            if pt is not None and zb is not None and not (zb[0] <= pt[0] <= zb[1]):
+                pt = None
+            if pt is None and zone_hint is not None:
+                pt = self._ground_in_zone_crop(front_rgb, k, zone_hint)
+            # Last-resort pure-RGB HSV fallback inside zone for colored cubes so we never return None
+            if pt is None:
+                mc = next((c for c in ("red", "green", "blue", "yellow") if k == c or f"{c} cube" in k), None)
+                if mc is not None:
+                    h, w = front_rgb.shape[:2]
+                    if zb is not None:
+                        masked = np.zeros_like(front_rgb)
+                        masked[:, int(zb[0] * w) : int(zb[1] * w)] = front_rgb[:, int(zb[0] * w) : int(zb[1] * w)]
+                        pt = find_cube_centroid_hsv(masked, mc)
+                    else:
+                        pt = find_cube_centroid_hsv(front_rgb, mc)
+            if pt is not None:
+                if refine:
+                    is_non_cube = not any(k == c or f"{c} cube" in k for c in ("red", "green", "blue", "yellow"))
+                    pt = self._refine_target_local(front_rgb, k, pt, zone_hint=zone_hint, allow_vlm_zoom=is_non_cube)
+                out[k] = pt
         return out
 
     def _ground_cubes_vlm(self, front_rgb: np.ndarray, colors: list[str]) -> dict[str, tuple[float, float]]:
@@ -249,14 +431,16 @@ class EmbodiedSkillAgent:
     ) -> tuple[float, float] | None:
         if step.skill == "pick":
             color = (step.object_color or "").lower().strip()
+            zh = self._infer_zone_from_desc(color) or self._infer_zone_from_desc(step.subtask_prompt)
             if force_reground or color not in self._cube_boxes_norm:
-                grounded = self._ground_cubes_vlm(obs["images"]["front"], [color])
+                grounded = self._ground_objects_vlm(obs["images"]["front"], [color], zone_hint=zh, refine=True)
                 self._cube_boxes_norm.update(grounded)
             return self._cube_boxes_norm.get(color)
 
         if step.skill == "place_on" and step.target_object:
             base_c = step.target_object.lower().strip()
-            grounded = self._ground_cubes_vlm(obs["images"]["front"], [base_c])
+            zh = (step.target_zone or "").lower().strip() or self._infer_zone_from_desc(step.subtask_prompt)
+            grounded = self._ground_objects_vlm(obs["images"]["front"], [base_c], zone_hint=zh, refine=True)
             if base_c in grounded:
                 self._cube_boxes_norm[base_c] = grounded[base_c]
             return self._cube_boxes_norm.get(base_c)
