@@ -1,14 +1,16 @@
-"""General Episodic Keyframe Memory with Optical-Flow Motion-Trail Grounding & WorkingMemory Blackboard.
+"""General Episodic Keyframe Memory with Motion-Trail Grounding & Neuro-Symbolic Object Persistence.
 
 Holistic, task-agnostic episodic memory architecture:
   1. `VisualKeyframeMemory`: Segments the opening observation into discrete visual/motion bursts
-     using dual-scale ROI patch novelty. For every sustained motion burst, runs general sparse
-     Lucas-Kanade Optical Flow (`cv2.calcOpticalFlowPyrLK`) across the burst frames, clusters
-     tracked foreground keypoints into distinct moving objects, and renders directional motion
-     trails (`START ● ──▶ END`) onto the burst midpoint keyframe so the VLM directly sees how
-     every moving object traveled without hallucinating extra swaps or losing identity.
-  2. `WorkingMemory`: Structured episodic blackboard storing VLM-extracted cue bindings, ordered
-     sequences, initial 0-1000 object coordinates, step-by-step tracking, and execution history.
+     using dual-scale ROI patch novelty and kinematic velocity-energy minima. For every sustained
+     motion segment, runs a textureless moving-blob centroid tracker with crossing-occlusion
+     bridging and renders directional motion trails (`START ● ──▶ END`) onto the burst keyframe.
+  2. `resolve_object_persistence`: Deterministic 2D spatial object-persistence rollout enforcing
+     physical solid-object exclusivity (bijective swap/permutation conservation + unoccupied
+     free-space relocation) so spurious shadow trails and mid-cross occlusions cannot create
+     duplicate-slot collisions.
+  3. `WorkingMemory`: Structured episodic blackboard storing VLM-extracted cue bindings, ordered
+     sequences, initial/tracked 0-1000 object coordinates, and execution history.
 """
 
 from __future__ import annotations
@@ -54,6 +56,7 @@ class MotionTrail:
     start_norm: tuple[float, float]
     end_norm: tuple[float, float]
     waypoints_norm: list[tuple[float, float]] = field(default_factory=list)
+    confidence: float = 1.0
 
 
 @dataclass
@@ -102,48 +105,142 @@ def _coord_x_to_zone(x_1000: float) -> str:
     return "middle"
 
 
+def _dist_aniso(a: tuple[float, float], b: tuple[float, float], y_weight: float = 0.45) -> float:
+    return float(np.hypot(a[0] - b[0], y_weight * (a[1] - b[1])))
+
+
 def resolve_object_persistence(
     initial_coords_1000: dict[str, list[int]],
     keyframes: list[KeyframeRecord],
     match_radius: float = 175.0,
 ) -> dict[str, list[int]]:
-    """Deterministic 2D spatial object-persistence rollout over chronological motion trails.
+    """Deterministic 2D spatial object-persistence rollout with physical solid-object exclusivity.
 
-    Given initial object positions from t=0 and extracted motion trails for each motion segment,
-    updates object coordinates via simultaneous minimum-cost 1-to-1 start-point matching.
-    Zero task-specific assumptions: works for any number of relocations, swaps, or slides.
+    Given initial object positions from t=0 and extracted motion trails for each motion segment:
+      1. Identifies bijective pairwise swaps (or k-cycles) supported by either bidirectional trails
+         or a full trail plus an opposite-direction occlusion-fragment trail, exchanging exact
+         object slot coordinates to prevent cumulative centroid drift.
+      2. Allows single-object free-space relocations ONLY when the endpoint is physically
+         unoccupied by any other tracked object, rejecting spurious shadow trails that would
+         otherwise create impossible duplicate-slot collisions.
+    Zero task-specific assumptions: works for any number of objects, swaps, or free slides.
     """
     if not initial_coords_1000:
         return {}
     cur: dict[str, tuple[float, float]] = {
         k: (float(v[0]), float(v[1])) for k, v in initial_coords_1000.items() if len(v) == 2
     }
+    objs = list(cur.keys())
+    end_radius = match_radius * 1.15
+
     for kf in keyframes:
         if not kf.motion_trails:
             continue
-        trails_1000 = [
-            (tr.start_norm[0] * 1000.0, tr.start_norm[1] * 1000.0, tr.end_norm[0] * 1000.0, tr.end_norm[1] * 1000.0)
+        trails = [
+            (
+                tr.start_norm[0] * 1000.0,
+                tr.start_norm[1] * 1000.0,
+                tr.end_norm[0] * 1000.0,
+                tr.end_norm[1] * 1000.0,
+                max(0.1, float(getattr(tr, "confidence", 1.0))),
+            )
             for tr in kf.motion_trails
         ]
-        pairs: list[tuple[float, str, int]] = []
-        for obj, (ox, oy) in cur.items():
-            for t_i, (sx, sy, _, _) in enumerate(trails_1000):
-                # Anisotropic tabletop distance: x is tightly localized; y absorbs perspective arc shift
-                d = float(np.hypot(ox - sx, 0.45 * (oy - sy)))
-                if d <= match_radius:
-                    pairs.append((d, obj, t_i))
-        pairs.sort(key=lambda x: x[0])
-        used_obj: set[str] = set()
-        used_tr: set[int] = set()
-        updates: dict[str, tuple[float, float]] = {}
-        for _, obj, t_i in pairs:
-            if obj in used_obj or t_i in used_tr:
+
+        # 1. Score directed object-to-object trail support + opposite-direction occlusion fragments
+        direct: dict[tuple[str, str], float] = {}
+        partial: dict[tuple[str, str], float] = {}
+        for sx, sy, ex, ey, conf in trails:
+            dx = ex - sx
+            for oi in objs:
+                ds = _dist_aniso(cur[oi], (sx, sy))
+                for oj in objs:
+                    if oi == oj:
+                        continue
+                    de = _dist_aniso(cur[oj], (ex, ey))
+                    if ds <= match_radius and de <= end_radius:
+                        sc = conf * (1.0 - 0.5 * (ds / match_radius)) * (1.0 - 0.5 * (de / end_radius))
+                        if sc > direct.get((oi, oj), 0.0):
+                            direct[(oi, oj)] = sc
+            # Opposite-direction partial trail support (bridges mid-cross occlusion on long swaps)
+            if abs(dx) >= 80.0:
+                for oj in objs:
+                    de = _dist_aniso(cur[oj], (ex, ey))
+                    if de <= end_radius:
+                        for oi in objs:
+                            if oi == oj:
+                                continue
+                            if dx * (cur[oj][0] - cur[oi][0]) > 0.0:
+                                sc = 0.45 * conf * (1.0 - 0.5 * (de / end_radius))
+                                if sc > partial.get((oi, oj), 0.0):
+                                    partial[(oi, oj)] = sc
+                for oi in objs:
+                    ds = _dist_aniso(cur[oi], (sx, sy))
+                    if ds <= match_radius:
+                        for oj in objs:
+                            if oi == oj:
+                                continue
+                            if dx * (cur[oj][0] - cur[oi][0]) > 0.0:
+                                sc = 0.45 * conf * (1.0 - 0.5 * (ds / match_radius))
+                                if sc > partial.get((oi, oj), 0.0):
+                                    partial[(oi, oj)] = sc
+
+        # 2. Match disjoint bijective swaps (mutual evidence in both directions)
+        swap_cands: list[tuple[float, str, str]] = []
+        for idx_a in range(len(objs)):
+            for idx_b in range(idx_a + 1, len(objs)):
+                oa, ob = objs[idx_a], objs[idx_b]
+                fwd = direct.get((oa, ob), 0.0)
+                rev = direct.get((ob, oa), 0.0)
+                fwd_p = partial.get((oa, ob), 0.0)
+                rev_p = partial.get((ob, oa), 0.0)
+                if fwd > 0.0 and rev > 0.0:
+                    swap_cands.append((2.0 * (fwd + rev), oa, ob))
+                elif fwd > 0.0 and rev_p > 0.0:
+                    swap_cands.append((fwd + 0.8 * rev_p, oa, ob))
+                elif rev > 0.0 and fwd_p > 0.0:
+                    swap_cands.append((rev + 0.8 * fwd_p, oa, ob))
+
+        swap_cands.sort(key=lambda x: x[0], reverse=True)
+        used_objs: set[str] = set()
+        new_cur = dict(cur)
+        for _, oa, ob in swap_cands:
+            if oa in used_objs or ob in used_objs:
                 continue
-            _, _, ex, ey = trails_1000[t_i]
-            updates[obj] = (ex, ey)
-            used_obj.add(obj)
-            used_tr.add(t_i)
-        cur.update(updates)
+            new_cur[oa], new_cur[ob] = cur[ob], cur[oa]
+            used_objs.add(oa)
+            used_objs.add(ob)
+
+        # 3. Allow free-space single-object relocations ONLY to physically unoccupied spots
+        #    (skip if a swap already explained this burst, or if endpoint collides with another object)
+        if not used_objs:
+            free_cands: list[tuple[float, str, float, float]] = []
+            for sx, sy, ex, ey, conf in trails:
+                if abs(ex - sx) < 90.0:
+                    continue
+                for oi in objs:
+                    # Require tighter 2D proximity to avoid matching far-away table-rim shadows
+                    d2d = float(np.hypot(cur[oi][0] - sx, cur[oi][1] - sy))
+                    if d2d > 185.0:
+                        continue
+                    occupied = any(
+                        _dist_aniso(new_cur[other], (ex, ey)) <= 160.0
+                        for other in objs
+                        if other != oi
+                    )
+                    if not occupied:
+                        free_cands.append((conf / max(20.0, d2d), oi, ex, ey))
+            free_cands.sort(key=lambda x: x[0], reverse=True)
+            for _, oi, ex, ey in free_cands:
+                if oi in used_objs:
+                    continue
+                if any(_dist_aniso(new_cur[other], (ex, ey)) <= 160.0 for other in objs if other != oi):
+                    continue
+                new_cur[oi] = (ex, ey)
+                used_objs.add(oi)
+
+        cur = new_cur
+
     return {k: [int(round(x)), int(round(y))] for k, (x, y) in cur.items()}
 
 
@@ -151,8 +248,8 @@ def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55
     """General moving-object blob centroid tracker over a motion segment (works on textureless objects).
 
     Uses centered temporal differencing inside the tabletop ROI, connected-component blob detection,
-    and velocity-predicted nearest-neighbor association with crossing-occlusion bridging.
-    Filters out purely in-place vertical cover motions so only genuine tabletop relocations remain.
+    velocity-predicted nearest-neighbor association with crossing-occlusion bridging, directional
+    straightness filtering, and duplicate-trail suppression.
     """
     if len(frames_rgb) < 6:
         return []
@@ -162,7 +259,7 @@ def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55
     y0, y1, x0, x1 = int(0.18 * h), int(0.86 * h), int(0.04 * w), int(0.96 * w)
     grays = [cv2.GaussianBlur(cv2.cvtColor(f, cv2.COLOR_RGB2GRAY), (7, 7), 1.5) for f in seq]
 
-    per_frame_blobs: list[list[tuple[float, float]]] = []
+    per_frame_blobs: list[list[tuple[float, float, int]]] = []
     kern_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     kern_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19))
     for k in range(1, len(grays) - 1):
@@ -176,15 +273,15 @@ def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55
         blobs = []
         for lbl in range(1, n_lbl):
             area = int(stats[lbl, cv2.CC_STAT_AREA])
-            if area >= 450:
+            if area >= 600:
                 blobs.append((float(centroids[lbl][0]), float(centroids[lbl][1]), area))
         blobs.sort(key=lambda b: b[2], reverse=True)
-        per_frame_blobs.append([(b[0], b[1]) for b in blobs[:4]])
+        per_frame_blobs.append(blobs[:4])
 
     if not per_frame_blobs:
         return []
 
-    tracks: list[list[tuple[int, float, float]]] = []
+    tracks: list[list[tuple[int, float, float, int]]] = []
     for t_idx, blobs in enumerate(per_frame_blobs):
         used_b: set[int] = set()
         cand_pairs: list[tuple[float, int, int]] = []
@@ -200,7 +297,7 @@ def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55
                 py = tr[-1][2] + vy * dt
             else:
                 px, py = tr[-1][1], tr[-1][2]
-            for b_i, (bx, by) in enumerate(blobs):
+            for b_i, (bx, by, _) in enumerate(blobs):
                 d = float(np.hypot(bx - px, by - py))
                 if d < 120.0 * max(1.0, 0.7 * dt):
                     cand_pairs.append((d, tr_i, b_i))
@@ -209,15 +306,15 @@ def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55
         for _, tr_i, b_i in cand_pairs:
             if tr_i in used_t or b_i in used_b:
                 continue
-            tracks[tr_i].append((t_idx, blobs[b_i][0], blobs[b_i][1]))
+            tracks[tr_i].append((t_idx, blobs[b_i][0], blobs[b_i][1], blobs[b_i][2]))
             used_t.add(tr_i)
             used_b.add(b_i)
-        for b_i, (bx, by) in enumerate(blobs):
+        for b_i, (bx, by, area) in enumerate(blobs):
             if b_i not in used_b:
-                tracks.append([(t_idx, bx, by)])
+                tracks.append([(t_idx, bx, by, area)])
 
     min_len = max(4, len(per_frame_blobs) // 2)
-    trails: list[MotionTrail] = []
+    raw_trails: list[MotionTrail] = []
     for tr in tracks:
         if len(tr) < min_len:
             continue
@@ -229,13 +326,33 @@ def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55
         # Ignore purely vertical in-place cover/appearance motion (tiny horizontal shift)
         if dx / w < 0.08 and dy / h < 0.28:
             continue
+        path_len = sum(
+            float(np.hypot(p1[1] - p0[1], p1[2] - p0[2]))
+            for p0, p1 in zip(tr[:-1], tr[1:])
+        )
+        if path_len > 1e-3 and (disp / path_len) < 0.40:
+            continue
+        mean_area = float(np.mean([p[3] for p in tr]))
+        coverage = float(len(tr)) / max(1.0, float(len(per_frame_blobs)))
+        conf = (mean_area / 1000.0) * coverage
         wps = [(p[1] / w, p[2] / h) for p in tr]
-        trails.append(MotionTrail(start_norm=wps[0], end_norm=wps[-1], waypoints_norm=wps))
+        raw_trails.append(MotionTrail(start_norm=wps[0], end_norm=wps[-1], waypoints_norm=wps, confidence=conf))
+
+    # Suppress duplicate same-direction trails (e.g. cup body + top/shadow) keeping strongest confidence
+    raw_trails.sort(key=lambda t: t.confidence, reverse=True)
+    trails: list[MotionTrail] = []
+    for tr in raw_trails:
+        dup = any(
+            abs(tr.start_norm[0] - k.start_norm[0]) < 0.13 and abs(tr.end_norm[0] - k.end_norm[0]) < 0.13
+            for k in trails
+        )
+        if not dup:
+            trails.append(tr)
     return trails
 
 
 class VisualKeyframeMemory:
-    """Task-agnostic Motion-Burst & Optical-Flow Episodic Keyframe Buffer."""
+    """Task-agnostic Motion-Burst & Motion-Trail Episodic Keyframe Buffer."""
 
     def __init__(
         self,
@@ -485,7 +602,8 @@ def extract_working_memory_vlm(
         if isinstance(ftz, str):
             wm.final_target_zone = ftz.lower().strip()
         ci = payload.get("concrete_task_instruction")
-        if isinstance(ci, str) and ci.strip():
+        # Preserve exact original instruction verbatim when no temporal cues/motion occurred (static t=0 scene)
+        if isinstance(ci, str) and ci.strip() and len(kf_memory.keyframes) > 1:
             wm.concrete_task_instruction = ci.strip()
 
     # Deterministic Neuro-Symbolic Spatial Object Persistence:

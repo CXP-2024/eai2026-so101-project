@@ -145,6 +145,7 @@ class EmbodiedSkillAgent:
         self._pending_replan_reason: str | None = None
         self._pending_failed_step: SubgoalStep | None = None
         self._cube_boxes_norm: dict[str, tuple[float, float]] = {}
+        self._handoff_done: set[tuple[str, str]] = set()
 
     @classmethod
     def from_checkpoints(
@@ -201,6 +202,7 @@ class EmbodiedSkillAgent:
         self._pending_replan_reason = None
         self._pending_failed_step = None
         self._cube_boxes_norm = {}
+        self._handoff_done = set()
         self.kf_memory.reset()
         self.working_memory = None
         self._obs_step = 0
@@ -524,9 +526,13 @@ class EmbodiedSkillAgent:
 
     def _resolved_instruction(self, obs: dict[str, Any]) -> str:
         raw = str(obs.get("prompt", ""))
-        if self.working_memory is not None and self.working_memory.concrete_task_instruction:
+        if self.working_memory is not None:
             ctx = self.working_memory.to_context_str()
-            return f"{self.working_memory.concrete_task_instruction}\n\n[Working Memory]\n{ctx}"
+            ci = self.working_memory.concrete_task_instruction.strip()
+            if ci and ci != raw.strip():
+                return f"Resolved Task: {ci}\nOriginal Request (preserve all counts, order & constraints): {raw}\n\n[Working Memory]\n{ctx}"
+            if ctx:
+                return f"{raw}\n\n[Working Memory]\n{ctx}"
         return raw
 
     def _ensure_plan_and_grounding(self, obs: dict[str, Any]) -> None:
@@ -588,6 +594,46 @@ class EmbodiedSkillAgent:
         )
         ok, pre_reason = skill.check_preconditions(call, obs)
         if not ok:
+            # General bimanual relay handoff: if `cur.arm` cannot reach `target_xy`, let the reachable
+            # opposite arm pick & place the object into the shared middle zone first (avoids replan loops).
+            if (
+                cur.skill == "pick"
+                and cur.object_color
+                and target_xy is not None
+                and "reach" in pre_reason.lower()
+            ):
+                other_arm = "left" if cur.arm == "right" else "right"
+                handoff_key = (cur.arm, cur.object_color.lower().strip())
+                other_call = SkillCall(
+                    name=skill.name,
+                    arm=other_arm,
+                    target_xy=target_xy,
+                    prompt=cur.subtask_prompt,
+                    params=call.params,
+                )
+                other_ok, _ = skill.check_preconditions(other_call, obs)
+                if other_ok and handoff_key not in self._handoff_done:
+                    self._handoff_done.add(handoff_key)
+                    relay_pick = SubgoalStep(
+                        step_id=cur.step_id,
+                        arm=other_arm,
+                        skill="pick",
+                        object_color=cur.object_color,
+                        subtask_prompt=f"{other_arm} arm: pick the {cur.object_color} cube",
+                    )
+                    relay_place = SubgoalStep(
+                        step_id=cur.step_id,
+                        arm=other_arm,
+                        skill="place_in_zone",
+                        object_color=cur.object_color,
+                        target_zone="middle",
+                        slot="center",
+                        subtask_prompt=f"{other_arm} arm: place the {cur.object_color} cube in the middle zone (center)",
+                    )
+                    self.steps.insert(self.step_idx, relay_place)
+                    self.steps.insert(self.step_idx, relay_pick)
+                    return self._activate_step_skill(obs, relay_pick, force_reground=False)
+
             self.skill_log.append(
                 SkillResult(
                     call=call,

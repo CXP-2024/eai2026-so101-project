@@ -74,6 +74,8 @@ ORDERING RULES FOR MULTI-OBJECT TASKS:
   - Look at the image! If B is ALREADY sitting in zone Z (e.g., single-arm Stack where both red and green start in `ROBOT RIGHT ZONE`), do NOT place B again! Output ONLY 2 steps: `pick` A, then `place_on` A onto `target_object=B` in zone Z.
   - If B is currently in the `MIDDLE ZONE` (e.g., LongSort L3), first `pick` B (with arm Z) and `place_in_zone` B into zone Z with `slot="center"`, THEN `pick` A (with arm Z) and `place_on` A onto `target_object=B` in zone Z.
 - For Lift / Uncover ("Lift the red cube..." or "Lift the cup in the left zone..."): output 1 step with `skill="pick"`, `arm="left"` if the target is in the `left` zone else `arm="right"`, and `object_color` naming the exact object & zone (e.g., `"red"` or `"gray cup in left zone"`).
+- REPEATED TRANSFERS / EXACT COUNTS: When an instruction specifies an explicit transfer chain (e.g. `middle -> right -> middle -> right -> middle -> right` for 3 visits to the right zone), emit EVERY SINGLE `(pick -> place_in_zone)` pair for EVERY arrow in the chain (e.g., 3 visits = 5 arrows = 10 steps; 2 visits = 3 arrows = 6 steps). Do NOT stop early!
+- FLEXIBLE OUTER ZONE ("left or right outer zones"): When any outer zone is allowed for each cube, route each cube to the outer zone on the side of the arm closest to it (`right` if cube is on the left/center-left of the image, `left` if cube is on the right/center-right) and alternate `slot="front"` / `slot="back"` to avoid crowding or cross-midline reach limits.
 
 CANONICAL EXAMPLES:
 1) Instruction: "Stack the red cube squarely on top of the green cube using the right arm." (both already in ROBOT RIGHT ZONE)
@@ -168,7 +170,7 @@ class VLMPlanner:
             system_prompt=PLANNER_SYSTEM_PROMPT,
             user_text=user_text,
             images=[("Front overhead camera:", img)],
-            max_tokens=900,
+            max_tokens=1500,
             temperature=0.0,
             model_override=model_override,
         )
@@ -212,7 +214,7 @@ class VLMPlanner:
             system_prompt=PLANNER_SYSTEM_PROMPT,
             user_text=user_text,
             images=[("Current front overhead camera:", img)],
-            max_tokens=900,
+            max_tokens=1500,
             temperature=0.0,
             model_override=model_override,
         )

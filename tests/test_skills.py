@@ -103,3 +103,63 @@ def test_retract_skill_smooth_completion() -> None:
     assert done_event == "retract_done"
     assert last_act is not None and last_act.shape == (12,)
     assert np.allclose(last_act[:6], ARM_HOME_QPOS, atol=1e-4)
+
+
+def test_resolve_object_persistence_bijective_and_noise_rejection() -> None:
+    from eai_so101.vlm.memory import KeyframeRecord, MotionTrail, _coord_x_to_zone, resolve_object_persistence
+
+    dummy_rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+    init = {"red": [215, 465], "blue": [540, 445], "green": [855, 445]}
+
+    # 1) Spurious cover shadow landing on an occupied object + table-rim shadow -> must be rejected
+    kf_shadow = KeyframeRecord(
+        step=35,
+        rgb=dummy_rgb,
+        patch_diff=20.0,
+        motion_trails=[
+            MotionTrail(start_norm=(0.856, 0.697), end_norm=(0.531, 0.603), confidence=0.8),
+            MotionTrail(start_norm=(0.212, 0.701), end_norm=(0.097, 0.778), confidence=0.8),
+        ],
+    )
+    # 2) Real (1, 2) swap + spurious 3rd shadow trail -> only (1, 2) swaps, no duplicate slot collision!
+    kf_swap1 = KeyframeRecord(
+        step=66,
+        rgb=dummy_rgb,
+        patch_diff=30.0,
+        motion_trails=[
+            MotionTrail(start_norm=(0.856, 0.572), end_norm=(0.544, 0.581), confidence=2.5),
+            MotionTrail(start_norm=(0.534, 0.621), end_norm=(0.879, 0.452), confidence=2.5),
+            MotionTrail(start_norm=(0.210, 0.440), end_norm=(0.546, 0.600), confidence=0.7),
+        ],
+    )
+    # 3) Cross-table (0, 2) swap with one full trail + one partial mid-cross return trail + 1 noisy fragment
+    kf_swap2 = KeyframeRecord(
+        step=106,
+        rgb=dummy_rgb,
+        patch_diff=30.0,
+        motion_trails=[
+            MotionTrail(start_norm=(0.213, 0.596), end_norm=(0.760, 0.615), confidence=2.4),
+            MotionTrail(start_norm=(0.380, 0.368), end_norm=(0.215, 0.573), confidence=1.6),
+            MotionTrail(start_norm=(0.516, 0.662), end_norm=(0.728, 0.510), confidence=0.9),
+        ],
+    )
+    tracked = resolve_object_persistence(init, [kf_shadow, kf_swap1, kf_swap2])
+    zones = {k: _coord_x_to_zone(v[0]) for k, v in tracked.items()}
+    # After (1,2): red@right, green@middle, blue@left. After (0,2): blue@right, green@middle, red@left.
+    assert zones == {"red": "left", "green": "middle", "blue": "right"}
+    assert len(set(zones.values())) == 3
+
+
+def test_resolve_object_persistence_free_space_slide() -> None:
+    from eai_so101.vlm.memory import KeyframeRecord, MotionTrail, _coord_x_to_zone, resolve_object_persistence
+
+    dummy_rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+    init = {"red": [520, 460]}
+    kf_slide = KeyframeRecord(
+        step=50,
+        rgb=dummy_rgb,
+        patch_diff=25.0,
+        motion_trails=[MotionTrail(start_norm=(0.515, 0.465), end_norm=(0.205, 0.480), confidence=2.0)],
+    )
+    tracked = resolve_object_persistence(init, [kf_slide])
+    assert _coord_x_to_zone(tracked["red"][0]) == "right"
