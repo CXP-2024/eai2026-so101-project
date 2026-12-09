@@ -4,7 +4,7 @@ Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
 
 **项目题目：** 面向长程与情景记忆操控任务的闭环视觉提示技能智能体（*Closed-Loop VLM Planning with Visual-Prompted Motor Skills and Episodic Working Memory on SO-101*）。高层由云端视觉语言模型（VLM）完成记忆初始化、结构化规划、区域裁剪定位与边沿事件校验，底层由轻量视觉提示神经技能策略（`PickSkill` / `PlaceSkill`）以 20 Hz（真机 30 Hz）输出兼容课程 `dummy_eval.py` 的目标关节位置信号，满足评测机 **RTX 4070 8 GB VRAM** 部署约束。
 
-> **项目主页：[中文](https://cxp-2024.github.io/eai2026-so101-project/zh/) · [English](https://cxp-2024.github.io/eai2026-so101-project/)**（交互式架构图、结果图表与演示视频；源码位于 [`site/`](site/)）。
+> **项目主页：[中文](https://eai2026-so101.github.io/eai2026-so101-project/zh/) · [English](https://eai2026-so101.github.io/eai2026-so101-project/)**（交互式架构图、结果图表与演示视频；源码位于 [`site/`](site/)）。
 >
 > 完整四阶段运行流程、视觉处理样本示例、全部 VLM 接口 I/O 规范与 10-Seed 对比实验总表见 **[`docs/ARCHITECTURE_AND_RESULTS.md`](docs/ARCHITECTURE_AND_RESULTS.md)**。架构图由 [`site/src/data/architecture.ts`](site/src/data/architecture.ts) 统一生成中英文两版（`cd site && npm run export:svg`），旧版 Draw.io 源文件保留在 [`docs/figures/architecture_overview.drawio`](docs/figures/architecture_overview.drawio)。
 
@@ -110,7 +110,7 @@ Embodied AI 2026 课程大作业，Track 1：LeRobot SO-101。
 | [`scripts/`](scripts/) | 轨迹采集、视觉提示技能训练、真机 30 Hz ACT 训练、`LongSort` & `MemBench` 闭环评测与作图脚本 |
 | [`tests/`](tests/) | 核心模块、语义槽分离与遮挡多目标追踪（`tests/test_skills.py`，6 passed）单元测试 |
 | [`midterm_report/`](midterm_report/) | 中期报告 `main.tex`（英文 NeurIPS 2026 模板）与配图 |
-| [`site/`](site/) | 中英双语项目主页（Astro + React）：交互式架构图、结果图表与演示视频；全部数字集中在 `site/src/data/results.ts`，推送 `main` 后由 GitHub Actions 部署到 Pages |
+| [`site/`](site/) | 中英双语项目主页（Astro + React）：交互式架构图、结果图表与演示视频；全部数字集中在 `site/src/data/results.ts`，由组织仓库 [`eai2026-so101/eai2026-so101-project`](https://github.com/eai2026-so101/eai2026-so101-project) 构建并部署到 GitHub Pages（见 [`site/README.md`](site/README.md)） |
 | [`course_materials/`](course_materials/) | 课程原件：项目公告、Track 1 真机细节、参考脚本和 SO-101 模型 |
 
 ---

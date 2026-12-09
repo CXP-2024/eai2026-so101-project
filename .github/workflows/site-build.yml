@@ -1,0 +1,34 @@
+name: Build project page
+
+# Build check only. The page is published from a separate repository
+# (see site/README.md, "Deploying"), because Pages sites under the CXP-2024
+# account are served on that account's custom domain.
+
+on:
+  push:
+    paths:
+      - 'site/**'
+      - '.github/workflows/site-build.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
