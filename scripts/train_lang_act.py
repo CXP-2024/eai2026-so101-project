@@ -39,6 +39,7 @@ def main(
     text_model: str = "BAAI/bge-small-en-v1.5",
     seed: int = 42,
     resume_from: str | None = None,
+    dir_boosts: tuple[str, ...] = (),  # e.g. ("multi_height_pick=3.0", "full_yaw_pick=1.5")
 ) -> None:
     assert mode in ("atomic", "flat"), f"Unknown mode: {mode}"
     torch.manual_seed(seed)
@@ -55,6 +56,12 @@ def main(
     run_dir = Path(out_dir) if out_dir else Path("outputs/runs") / f"lang_act_{mode}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
+    boost_map: dict[str, float] = {}
+    for spec in dir_boosts:
+        if "=" in spec:
+            k, v = spec.split("=", 1)
+            boost_map[k.strip()] = float(v.strip())
+
     atomic_subtasks = mode == "atomic"
     dataset = TrajectoryChunkDataset(
         task_dirs=task_dirs,
@@ -65,7 +72,10 @@ def main(
         skill_filter=None if skill_filter == "all" else skill_filter,
         visual_prompt=visual_prompt,
         augment=True,
+        dir_weight_boosts=boost_map or None,
     )
+    if boost_map:
+        print(f"[LangACT:{mode}] Applied dir_weight_boosts={boost_map}", flush=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     text_enc = TextEncoderCache(model_name=text_model, device=str(device))

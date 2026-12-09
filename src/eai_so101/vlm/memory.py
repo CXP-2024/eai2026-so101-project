@@ -357,7 +357,7 @@ class VisualKeyframeMemory:
     def __init__(
         self,
         patch_diff_thresh: float = 15.0,
-        motion_thresh: float = 2.2,
+        motion_thresh: float = 1.9,
         settle_steps: int = 20,
         max_keyframes: int = 8,
         max_observe_steps: int = 155,
@@ -387,7 +387,8 @@ class VisualKeyframeMemory:
     def _extract_roi(rgb: np.ndarray) -> np.ndarray:
         h, w = rgb.shape[:2]
         roi = rgb[int(0.18 * h) : int(0.86 * h), int(0.04 * w) : int(0.96 * w)]
-        return cv2.resize(roi, (160, 112), interpolation=cv2.INTER_AREA).astype(np.float32)
+        small = cv2.resize(roi, (160, 112), interpolation=cv2.INTER_AREA)
+        return cv2.GaussianBlur(small, (3, 3), 0.8).astype(np.float32)
 
     @staticmethod
     def _max_patch_diff(a: np.ndarray, b: np.ndarray) -> float:
@@ -499,7 +500,7 @@ class VisualKeyframeMemory:
         self._prev_roi = roi
         self._prev_rgb = front_rgb.copy()
         self._still_streak += 1
-        if self._in_burst and self._still_streak >= 3:
+        if self._in_burst and self._still_streak >= 4:
             self._in_burst = False
             return self._commit_burst(step, front_rgb, roi)
         return False

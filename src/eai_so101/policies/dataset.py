@@ -151,6 +151,7 @@ class TrajectoryChunkDataset(Dataset):
         augment: bool = True,
         max_episodes_per_dir: int | None = None,
         arm_home_qpos: np.ndarray | None = None,
+        dir_weight_boosts: dict[str, float] | None = None,
     ) -> None:
         self.chunk_size = int(chunk_size)
         self.img_hw = img_hw
@@ -212,9 +213,13 @@ class TrajectoryChunkDataset(Dataset):
             raise RuntimeError(f"No episodes found in {task_dirs}")
 
         # Balanced per-sample weights across directories when combining heterogeneous datasets
+        boosts = dir_weight_boosts or {}
+        dir_names = [Path(td).name for td in task_dirs]
         for ep_i, _ in self.index:
-            cnt = max(1, dir_sample_counts[ep_to_dir[ep_i]])
-            self.episode_weights.append(1.0 / (cnt ** 0.7))
+            d_i = ep_to_dir[ep_i]
+            cnt = max(1, dir_sample_counts[d_i])
+            mult = float(boosts.get(dir_names[d_i], 1.0))
+            self.episode_weights.append(mult / (cnt ** 0.7))
 
         self.state_mean, self.state_std, self.action_mean, self.action_std = self._compute_stats()
 
