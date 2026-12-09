@@ -1,16 +1,15 @@
-"""General Episodic Keyframe Memory with Motion-Trail Grounding & Neuro-Symbolic Object Persistence.
+"""General Episodic Keyframe Memory with Motion-Trail Grounding & Occlusion-Aware Multi-Object Tracking.
 
 Holistic, task-agnostic episodic memory architecture:
   1. `VisualKeyframeMemory`: Segments the opening observation into discrete visual/motion bursts
-     using dual-scale ROI patch novelty and kinematic velocity-energy minima. For every sustained
-     motion segment, runs a textureless moving-blob centroid tracker with crossing-occlusion
-     bridging and renders directional motion trails (`START ● ──▶ END`) onto the burst keyframe.
-  2. `resolve_object_persistence`: Deterministic 2D spatial object-persistence rollout enforcing
-     physical solid-object exclusivity (bijective swap/permutation conservation + unoccupied
-     free-space relocation) so spurious shadow trails and mid-cross occlusions cannot create
-     duplicate-slot collisions.
-  3. `WorkingMemory`: Structured episodic blackboard storing VLM-extracted cue bindings, ordered
-     sequences, initial/tracked 0-1000 object coordinates, and execution history.
+     using dual-scale ROI patch novelty and kinematic velocity-energy minima while buffering a
+     compact 320x240 RGB stream for continuous tracking.
+  2. `track_objects_mot`: General, swap-free 2D Multi-Object Tracker (SORT-style) using
+     Three-Frame Differencing min(|I_t - I_{t-k}|, |I_{t+k} - I_t|), constant-velocity Kalman
+     prediction, Hungarian 1-to-1 global assignment, symmetric mutual-occlusion coasting, and
+     local border-ring centroid refinement. Makes zero swap, slot, zone, or axis assumptions.
+  3. `WorkingMemory`: Structured episodic memory state storing VLM-extracted cue bindings,
+     ordered sequences, initial/tracked 0-1000 object coordinates, and execution history.
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 from eai_so101.policies.visual_prompt import draw_vlm_coordinate_grid
 from eai_so101.vlm.client import ParateraVLMClient
@@ -105,143 +105,247 @@ def _coord_x_to_zone(x_1000: float) -> str:
     return "middle"
 
 
-def _dist_aniso(a: tuple[float, float], b: tuple[float, float], y_weight: float = 0.45) -> float:
-    return float(np.hypot(a[0] - b[0], y_weight * (a[1] - b[1])))
-
-
-def resolve_object_persistence(
+def track_objects_mot(
+    frames_rgb: list[np.ndarray],
     initial_coords_1000: dict[str, list[int]],
-    keyframes: list[KeyframeRecord],
-    match_radius: float = 175.0,
 ) -> dict[str, list[int]]:
-    """Deterministic 2D spatial object-persistence rollout with physical solid-object exclusivity.
+    """General, swap-free 2D occlusion-aware Multi-Object Tracker (SORT-style).
 
-    Given initial object positions from t=0 and extracted motion trails for each motion segment:
-      1. Identifies bijective pairwise swaps (or k-cycles) supported by either bidirectional trails
-         or a full trail plus an opposite-direction occlusion-fragment trail, exchanging exact
-         object slot coordinates to prevent cumulative centroid drift.
-      2. Allows single-object free-space relocations ONLY when the endpoint is physically
-         unoccupied by any other tracked object, rejecting spurious shadow trails that would
-         otherwise create impossible duplicate-slot collisions.
-    Zero task-specific assumptions: works for any number of objects, swaps, or free slides.
+    Tracks any number of tabletop objects continuously from `initial_coords_1000` (t=0)
+    through arbitrary 2D trajectories — single-object free slides in any direction
+    (including depth/vertical), curved arcs, direct X-crossings with full mutual overlap,
+    k-object cyclic rotations, and simultaneous mixed motions — with ZERO swap, slot,
+    zone, or axis-direction priors.
+
+    Algorithm:
+      1. Three-Frame Differencing `min(|I_t - I_{t-3}|, |I_{t+3} - I_t|)` produces exact
+         single-frame moving-object silhouettes without past/future double-ghosts or
+         1-frame rendering flickers.
+      2. Constant-velocity Kalman prediction + global 1-to-1 Hungarian assignment
+         (`linear_sum_assignment`) with velocity-scaled innovation gating and area/direction
+         consistency costs.
+      3. Symmetric mutual-occlusion coasting: when two moving tracks' predicted positions
+         enter an overlap zone, both coast cleanly along their velocities without letting a
+         merged foreground blob hijack or swap identities, re-acquiring separated blobs on
+         the far side.
+      4. Sustained-departure confirmation (5 consecutive frames) ignores transient lighting
+         flickers and incoming overhead covers; local border-ring foreground refinement snaps
+         settled tracks onto exact resting object centers across arbitrary tabletop surfaces.
     """
-    if not initial_coords_1000:
+    if len(frames_rgb) < 7 or not initial_coords_1000:
+        return {k: [int(round(v[0])), int(round(v[1]))] for k, v in initial_coords_1000.items() if len(v) == 2}
+
+    tw, th = 320, 240
+    imgs = [
+        cv2.resize(f, (tw, th), interpolation=cv2.INTER_AREA) if (f.shape[1], f.shape[0]) != (tw, th) else f
+        for f in frames_rgb
+    ]
+    grays = [cv2.GaussianBlur(cv2.cvtColor(f, cv2.COLOR_RGB2GRAY), (5, 5), 1.0) for f in imgs]
+
+    y0, y1 = int(0.14 * th), int(0.86 * th)
+    x0, x1 = int(0.02 * tw), int(0.98 * tw)
+    kern_o = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    kern_c = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
+
+    objs = [k for k, v in initial_coords_1000.items() if len(v) == 2]
+    if not objs:
         return {}
-    cur: dict[str, tuple[float, float]] = {
-        k: (float(v[0]), float(v[1])) for k, v in initial_coords_1000.items() if len(v) == 2
-    }
-    objs = list(cur.keys())
-    end_radius = match_radius * 1.15
 
-    for kf in keyframes:
-        if not kf.motion_trails:
-            continue
-        trails = [
-            (
-                tr.start_norm[0] * 1000.0,
-                tr.start_norm[1] * 1000.0,
-                tr.end_norm[0] * 1000.0,
-                tr.end_norm[1] * 1000.0,
-                max(0.1, float(getattr(tr, "confidence", 1.0))),
-            )
-            for tr in kf.motion_trails
-        ]
+    pos = {k: np.array([float(initial_coords_1000[k][0]), float(initial_coords_1000[k][1])], dtype=np.float64) for k in objs}
+    anchor = {k: pos[k].copy() for k in objs}
+    last_obs = {k: pos[k].copy() for k in objs}
+    vel = {k: np.zeros(2, dtype=np.float64) for k in objs}
+    peak_area = {k: 0.0 for k in objs}
+    moving = {k: False for k in objs}
+    move_hits = {k: 0 for k in objs}
+    miss = {k: 0 for k in objs}
+    tentative: dict[str, list[tuple[int, np.ndarray, float]]] = {k: [] for k in objs}
 
-        # 1. Score directed object-to-object trail support + opposite-direction occlusion fragments
-        direct: dict[tuple[str, str], float] = {}
-        partial: dict[tuple[str, str], float] = {}
-        for sx, sy, ex, ey, conf in trails:
-            dx = ex - sx
-            for oi in objs:
-                ds = _dist_aniso(cur[oi], (sx, sy))
-                for oj in objs:
-                    if oi == oj:
-                        continue
-                    de = _dist_aniso(cur[oj], (ex, ey))
-                    if ds <= match_radius and de <= end_radius:
-                        sc = conf * (1.0 - 0.5 * (ds / match_radius)) * (1.0 - 0.5 * (de / end_radius))
-                        if sc > direct.get((oi, oj), 0.0):
-                            direct[(oi, oj)] = sc
-            # Opposite-direction partial trail support (bridges mid-cross occlusion on long swaps)
-            if abs(dx) >= 80.0:
-                for oj in objs:
-                    de = _dist_aniso(cur[oj], (ex, ey))
-                    if de <= end_radius:
-                        for oi in objs:
-                            if oi == oj:
-                                continue
-                            if dx * (cur[oj][0] - cur[oi][0]) > 0.0:
-                                sc = 0.45 * conf * (1.0 - 0.5 * (de / end_radius))
-                                if sc > partial.get((oi, oj), 0.0):
-                                    partial[(oi, oj)] = sc
-                for oi in objs:
-                    ds = _dist_aniso(cur[oi], (sx, sy))
-                    if ds <= match_radius:
-                        for oj in objs:
-                            if oi == oj:
-                                continue
-                            if dx * (cur[oj][0] - cur[oi][0]) > 0.0:
-                                sc = 0.45 * conf * (1.0 - 0.5 * (ds / match_radius))
-                                if sc > partial.get((oi, oj), 0.0):
-                                    partial[(oi, oj)] = sc
-
-        # 2. Match disjoint bijective swaps (mutual evidence in both directions)
-        swap_cands: list[tuple[float, str, str]] = []
-        for idx_a in range(len(objs)):
-            for idx_b in range(idx_a + 1, len(objs)):
-                oa, ob = objs[idx_a], objs[idx_b]
-                fwd = direct.get((oa, ob), 0.0)
-                rev = direct.get((ob, oa), 0.0)
-                fwd_p = partial.get((oa, ob), 0.0)
-                rev_p = partial.get((ob, oa), 0.0)
-                if fwd > 0.0 and rev > 0.0:
-                    swap_cands.append((2.0 * (fwd + rev), oa, ob))
-                elif fwd > 0.0 and rev_p > 0.0:
-                    swap_cands.append((fwd + 0.8 * rev_p, oa, ob))
-                elif rev > 0.0 and fwd_p > 0.0:
-                    swap_cands.append((rev + 0.8 * fwd_p, oa, ob))
-
-        swap_cands.sort(key=lambda x: x[0], reverse=True)
-        used_objs: set[str] = set()
-        new_cur = dict(cur)
-        for _, oa, ob in swap_cands:
-            if oa in used_objs or ob in used_objs:
+    def _refine_local_object_center(rgb_frame: np.ndarray, approx_xy: np.ndarray) -> np.ndarray:
+        """Re-center onto the physical object against its immediate local tabletop border ring."""
+        cx = int(round(approx_xy[0] / 1000.0 * tw))
+        cy = int(round(approx_xy[1] / 1000.0 * th))
+        r_out = 28
+        lx0, lx1 = max(x0, cx - r_out), min(x1, cx + r_out + 1)
+        ly0, ly1 = max(y0, cy - r_out), min(y1, cy + r_out + 1)
+        if (lx1 - lx0) < 20 or (ly1 - ly0) < 20:
+            return approx_xy
+        patch = rgb_frame[ly0:ly1, lx0:lx1].astype(np.float32)
+        ring = np.concatenate(
+            [
+                patch[:4, :, :].reshape(-1, 3),
+                patch[-4:, :, :].reshape(-1, 3),
+                patch[4:-4, :4, :].reshape(-1, 3),
+                patch[4:-4, -4:, :].reshape(-1, 3),
+            ],
+            axis=0,
+        )
+        bg = np.median(ring, axis=0)
+        dist = np.linalg.norm(patch - bg, axis=-1)
+        m = (dist > 30.0).astype(np.uint8) * 255
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, kern_o)
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, kern_c)
+        nl, _, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
+        best_xy = None
+        best_score = 1e9
+        for lbl in range(1, nl):
+            area = int(st[lbl, cv2.CC_STAT_AREA])
+            if area < 120 or area > 2200:
                 continue
-            new_cur[oa], new_cur[ob] = cur[ob], cur[oa]
-            used_objs.add(oa)
-            used_objs.add(ob)
+            nx = (lx0 + float(cen[lbl][0])) / tw * 1000.0
+            ny = (ly0 + float(cen[lbl][1])) / th * 1000.0
+            d = float(np.hypot(nx - approx_xy[0], ny - approx_xy[1]))
+            if d <= 85.0 and d < best_score:
+                best_score = d
+                best_xy = np.array([nx, ny], dtype=np.float64)
+        return best_xy if best_xy is not None else approx_xy
 
-        # 3. Allow free-space single-object relocations ONLY to physically unoccupied spots
-        #    (skip if a swap already explained this burst, or if endpoint collides with another object)
-        if not used_objs:
-            free_cands: list[tuple[float, str, float, float]] = []
-            for sx, sy, ex, ey, conf in trails:
-                if abs(ex - sx) < 90.0:
+    for t in range(3, len(grays) - 3):
+        diff_prev = cv2.absdiff(grays[t], grays[t - 3])
+        diff_next = cv2.absdiff(grays[t + 3], grays[t])
+        diff = np.minimum(diff_prev, diff_next)
+
+        mask = np.zeros((th, tw), dtype=np.uint8)
+        roi = (diff[y0:y1, x0:x1] > 10).astype(np.uint8) * 255
+        roi = cv2.morphologyEx(roi, cv2.MORPH_OPEN, kern_o)
+        roi = cv2.morphologyEx(roi, cv2.MORPH_CLOSE, kern_c)
+        mask[y0:y1, x0:x1] = roi
+
+        n_lbl, _, stats, centroids = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        blobs: list[tuple[float, float, float]] = []
+        for lbl in range(1, n_lbl):
+            area = int(stats[lbl, cv2.CC_STAT_AREA])
+            if area >= 150:
+                blobs.append((float(centroids[lbl][0]) / tw * 1000.0, float(centroids[lbl][1]) / th * 1000.0, float(area)))
+
+        pred = {k: (pos[k] + vel[k] if moving[k] else (tentative[k][-1][1] if tentative[k] else pos[k])) for k in objs}
+
+        # Symmetric mutual-occlusion detection: coast both overlapping tracks on inertia until separated
+        in_mutual_occ: set[str] = set()
+        for i in range(len(objs)):
+            ki = objs[i]
+            if not moving[ki]:
+                continue
+            for j in range(i + 1, len(objs)):
+                kj = objs[j]
+                if not moving[kj]:
                     continue
-                for oi in objs:
-                    # Require tighter 2D proximity to avoid matching far-away table-rim shadows
-                    d2d = float(np.hypot(cur[oi][0] - sx, cur[oi][1] - sy))
-                    if d2d > 185.0:
-                        continue
-                    occupied = any(
-                        _dist_aniso(new_cur[other], (ex, ey)) <= 160.0
-                        for other in objs
-                        if other != oi
+                if float(np.linalg.norm(pred[ki] - pred[kj])) < 105.0:
+                    in_mutual_occ.add(ki)
+                    in_mutual_occ.add(kj)
+
+        assigned: dict[str, tuple[float, float, float]] = {}
+        if blobs:
+            cost = np.full((len(objs), len(blobs)), 1e6, dtype=np.float64)
+            for i, k in enumerate(objs):
+                if k in in_mutual_occ:
+                    continue
+                px, py = pred[k]
+                spd = float(np.linalg.norm(vel[k]))
+                for j, (bx, by, area) in enumerate(blobs):
+                    dist = float(np.hypot(bx - px, by - py))
+                    if moving[k]:
+                        gate = max(85.0, 1.8 * spd) * (1.0 + 0.35 * miss[k])
+                        if dist > gate:
+                            continue
+                        if peak_area[k] > 500.0 and area < 0.35 * peak_area[k] and dist > 45.0:
+                            continue
+                        dir_pen = 0.0
+                        if spd >= 6.0:
+                            dv = np.array([bx - pos[k][0], by - pos[k][1]])
+                            dn = float(np.linalg.norm(dv))
+                            if dn > 1e-3:
+                                cos_s = float(np.dot(dv, vel[k]) / (dn * spd))
+                                if cos_s < -0.35:
+                                    continue
+                                dir_pen = 45.0 * (1.0 - cos_s)
+                        size_pen = 20.0 * abs(np.log(max(area, 1.0) / max(peak_area[k], 1.0))) if peak_area[k] > 0.0 else 0.0
+                        cost[i, j] = dist + dir_pen + size_pen
+                    else:
+                        if dist > 120.0:
+                            continue
+                        cost[i, j] = dist + 25.0
+
+            row_ind, col_ind = linear_sum_assignment(cost)
+            for r, c in zip(row_ind, col_ind):
+                if cost[r, c] < 1e5:
+                    assigned[objs[r]] = blobs[c]
+
+        for k in objs:
+            if k in assigned:
+                bx, by, area = assigned[k]
+                bxy = np.array([bx, by], dtype=np.float64)
+                if moving[k]:
+                    old_p = pos[k].copy()
+                    pos[k] = 0.20 * pred[k] + 0.80 * bxy
+                    last_obs[k] = pos[k].copy()
+                    step_v = pos[k] - old_p
+                    vel[k] = 0.50 * vel[k] + 0.50 * step_v
+                    peak_area[k] = max(peak_area[k], area)
+                    move_hits[k] += 1
+                    miss[k] = 0
+                else:
+                    if not tentative[k] or float(np.linalg.norm(bxy - tentative[k][-1][1])) <= 75.0:
+                        tentative[k].append((t, bxy, area))
+                    else:
+                        tentative[k] = [(t, bxy, area)]
+                    if len(tentative[k]) >= 5:
+                        _, p0_m, _ = tentative[k][0]
+                        _, p_end, _ = tentative[k][-1]
+                        d_first = float(np.linalg.norm(p0_m - pos[k]))
+                        d_last = float(np.linalg.norm(p_end - pos[k]))
+                        net_move = float(np.linalg.norm(p_end - p0_m))
+                        if d_first <= 120.0 and net_move >= 38.0 and d_last >= max(50.0, d_first + 20.0):
+                            anchor[k] = pos[k].copy()
+                            moving[k] = True
+                            move_hits[k] = 0
+                            miss[k] = 0
+                            vel[k] = (p_end - p0_m) / float(len(tentative[k]) - 1)
+                            peak_area[k] = float(max(x[2] for x in tentative[k]))
+                            pos[k] = bxy.copy()
+                            last_obs[k] = bxy.copy()
+                            tentative[k] = []
+                        elif len(tentative[k]) > 8:
+                            tentative[k] = tentative[k][-4:]
+            else:
+                if moving[k]:
+                    miss[k] += 1
+                    spd = float(np.linalg.norm(vel[k]))
+                    near_occluder = (k in in_mutual_occ) or any(
+                        (o2 != k) and (float(np.linalg.norm(pred[o2] - pred[k])) < 145.0)
+                        for o2 in objs
                     )
-                    if not occupied:
-                        free_cands.append((conf / max(20.0, d2d), oi, ex, ey))
-            free_cands.sort(key=lambda x: x[0], reverse=True)
-            for _, oi, ex, ey in free_cands:
-                if oi in used_objs:
-                    continue
-                if any(_dist_aniso(new_cur[other], (ex, ey)) <= 160.0 for other in objs if other != oi):
-                    continue
-                new_cur[oi] = (ex, ey)
-                used_objs.add(oi)
+                    if near_occluder and miss[k] <= 10 and spd >= 4.0:
+                        pos[k] = pos[k] + 0.98 * vel[k]
+                        vel[k] = 0.98 * vel[k]
+                    elif not near_occluder and miss[k] <= 3 and spd >= 5.0:
+                        vel[k] = 0.65 * vel[k]
+                    else:
+                        if move_hits[k] < 3:
+                            pos[k] = anchor[k].copy()
+                        else:
+                            pos[k] = _refine_local_object_center(imgs[min(t + 1, len(imgs) - 1)], last_obs[k])
+                        last_obs[k] = pos[k].copy()
+                        anchor[k] = pos[k].copy()
+                        moving[k] = False
+                        move_hits[k] = 0
+                        vel[k] = np.zeros(2, dtype=np.float64)
+                        peak_area[k] = 0.0
+                        miss[k] = 0
+                else:
+                    tentative[k] = []
 
-        cur = new_cur
+            pos[k][0] = np.clip(pos[k][0], 0.0, 1000.0)
+            pos[k][1] = np.clip(pos[k][1], 0.0, 1000.0)
 
-    return {k: [int(round(x)), int(round(y))] for k, (x, y) in cur.items()}
+    for k in objs:
+        if moving[k] and miss[k] > 0:
+            if move_hits[k] < 3:
+                pos[k] = anchor[k].copy()
+            else:
+                pos[k] = _refine_local_object_center(imgs[-1], last_obs[k])
+
+    return {k: [int(round(pos[k][0])), int(round(pos[k][1]))] for k in objs}
 
 
 def _extract_motion_trails(frames_rgb: list[np.ndarray], min_disp_px: float = 55.0) -> list[MotionTrail]:
@@ -371,6 +475,7 @@ class VisualKeyframeMemory:
 
     def reset(self) -> None:
         self.keyframes: list[KeyframeRecord] = []
+        self.observed_frames: list[np.ndarray] = []
         self._last_kf_roi: np.ndarray | None = None
         self._prev_roi: np.ndarray | None = None
         self._prev_rgb: np.ndarray | None = None
@@ -470,6 +575,8 @@ class VisualKeyframeMemory:
 
     def observe(self, step: int, front_rgb: np.ndarray) -> bool:
         self._step_count = step
+        if len(self.observed_frames) <= self.max_observe_steps + 20:
+            self.observed_frames.append(cv2.resize(front_rgb, (320, 240), interpolation=cv2.INTER_AREA))
         roi = self._extract_roi(front_rgb)
 
         if self._last_kf_roi is None:
@@ -607,21 +714,20 @@ def extract_working_memory_vlm(
         if isinstance(ci, str) and ci.strip() and len(kf_memory.keyframes) > 1:
             wm.concrete_task_instruction = ci.strip()
 
-    # Deterministic Neuro-Symbolic Spatial Object Persistence:
-    # Roll forward t=0 semantic object coordinates across all extracted tabletop motion trails.
-    if wm.initial_object_coords_1000 and any(kf.motion_trails for kf in kf_memory.keyframes):
-        tracked = resolve_object_persistence(wm.initial_object_coords_1000, kf_memory.keyframes)
+    # General Swap-Free Occlusion-Aware Multi-Object Tracking:
+    # Continuously track t=0 semantic object coordinates across the observed RGB frame stream.
+    if wm.initial_object_coords_1000 and kf_memory._saw_any_motion and len(kf_memory.observed_frames) >= 7:
+        tracked = track_objects_mot(kf_memory.observed_frames, wm.initial_object_coords_1000)
         moved = {
             k: v
             for k, v in tracked.items()
             if k in wm.initial_object_coords_1000
-            and np.hypot(v[0] - wm.initial_object_coords_1000[k][0], v[1] - wm.initial_object_coords_1000[k][1]) >= 100.0
+            and np.hypot(v[0] - wm.initial_object_coords_1000[k][0], v[1] - wm.initial_object_coords_1000[k][1]) >= 85.0
         }
         if moved:
             wm.tracked_object_coords_1000 = tracked
             inst_low = instruction.lower()
             zone_map = {k: _coord_x_to_zone(v[0]) for k, v in tracked.items()}
-            # If the instruction explicitly names one of the tracked objects, ground its verified final zone!
             import re as _re
             mentioned = [k for k in tracked if _re.search(rf"\b{_re.escape(k)}\b", inst_low)]
             if len(mentioned) == 1:
@@ -632,7 +738,7 @@ def extract_working_memory_vlm(
                 arm_hint = "left" if t_zone == "left" else "right"
                 wm.concrete_task_instruction = (
                     f"VERIFIED TARGET LOCATION: '{t_obj}' is now in the {t_zone.upper()} ZONE "
-                    f"(tracked map: {pos_summary}). Use the {arm_hint} arm to lift the target object in the {t_zone} zone. "
+                    f"(tracked map: {pos_summary}). Use the {arm_hint} arm for the target in the {t_zone} zone. "
                     f"(Original request: {instruction})"
                 )
     return wm
