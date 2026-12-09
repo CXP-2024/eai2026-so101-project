@@ -1,0 +1,64 @@
+---
+import { meta } from '../data/content';
+import { tr, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const T = {
+  en: { gen: 'Numbers on this page are generated from', from: 'transcribed from', report: 'Report', top: 'Back to top ↑' },
+  zh: { gen: '本页所有数字由', from: '生成，数据转录自', report: '报告', top: '回到顶部 ↑' },
+}[lang];
+---
+
+<footer class="foot">
+  <div class="container foot-inner">
+    <p>
+      <strong>{meta.name}</strong> · {tr(meta.venue, lang)}
+    </p>
+    <p class="muted">
+      {T.gen} <code>site/src/data/results.ts</code>{lang === 'en' ? ',' : ''}
+      {T.from}
+      <a href={meta.docs} target="_blank" rel="noreferrer">docs/ARCHITECTURE_AND_RESULTS.md</a>{lang === 'zh' ? '。' : '.'}
+    </p>
+    <nav aria-label="Footer">
+      <a href={meta.repo} target="_blank" rel="noreferrer">GitHub</a>
+      <a href={meta.report} target="_blank" rel="noreferrer">{T.report}</a>
+      <a href="#top">{T.top}</a>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .foot {
+    border-top: 1px solid var(--hairline);
+    padding: 40px 0 56px;
+    font-size: 14px;
+  }
+  .foot-inner {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 16px 32px;
+    align-items: baseline;
+  }
+  code {
+    font-size: 12.5px;
+  }
+  nav {
+    display: flex;
+    gap: 18px;
+  }
+  nav a {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  nav a:hover {
+    color: var(--ink);
+  }
+  @media (max-width: 860px) {
+    .foot-inner {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

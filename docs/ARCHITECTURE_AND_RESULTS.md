@@ -7,7 +7,12 @@
 
 ## 1. 最终系统架构与运行流程
 
-![系统总体架构图（阶段 1–4 数据流与闭环恢复机制）](figures/architecture_overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/architecture_overview_zh_dark.svg">
+  <img alt="系统总体架构图（阶段 1–4 数据流与闭环恢复机制）" src="figures/architecture_overview_zh_light.svg">
+</picture>
+
+<sub>English version: [light](figures/architecture_overview_en_light.svg) · [dark](figures/architecture_overview_en_dark.svg)</sub>
 
 ### 详细运行流程
 

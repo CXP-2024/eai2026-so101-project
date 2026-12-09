@@ -1,0 +1,155 @@
+---
+import EventTimeline from './EventTimeline.astro';
+import { asset } from '../lib/paths';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    eyebrow: 'Idea',
+    h2a: 'Let the VLM decide where.',
+    h2b: 'Let a small policy decide how.',
+    lede: 'Large models are good at reading a scene and keeping track of what happened. Small visuomotor policies are good at fast, precise contact. The interface between them is a single pixel target, checked after every subgoal.',
+    items: [
+      {
+        k: '01 · visual prompt',
+        h: 'Point, don’t describe.',
+        p: 'The planner’s spatial decision reaches the policy as a magenta reticle on the camera image. Language only names the arm and the skill, so one pair of Pick and Place weights covers every task on this page.',
+        alt: 'Front camera view with a magenta reticle drawn on the red cube',
+      },
+      {
+        k: '02 · event-triggered verification',
+        h: 'Check on events, not on a clock.',
+        p: 'A proprioceptive monitor calls the verifier only after a grasp-and-lift, a release, a settled arm or a timeout. Each verdict routes to advance, retry in place, or retract and re-plan.',
+      },
+      {
+        k: '03 · episodic memory',
+        h: 'Remember what the camera can’t see.',
+        p: 'Keyframes and an occlusion-aware tracker write rules, order and positions into a shared WorkingMemory before the first action. That is enough to find a cube under swapped cups 9 times in 10.',
+        alt: 'Tracked positions of three cubes under swapped cups, drawn as coloured arcs',
+      },
+    ],
+  },
+  zh: {
+    eyebrow: '核心思路',
+    h2a: '让 VLM 决定“在哪里”，',
+    h2b: '让小策略决定“怎么做”。',
+    lede: '大模型擅长读懂场景、记住发生过什么；小型视觉运动策略擅长快速、精确的接触操作。两者之间的接口只是一个像素目标，并且每个子目标完成后都会校验。',
+    items: [
+      {
+        k: '01 · 视觉提示',
+        h: '用准星指出来，而不是用文字描述。',
+        p: '规划器的空间决策以品红准星的形式画在相机图像上交给策略，语言只负责说明用哪只手臂、执行哪个技能。因此一对 Pick / Place 权重就覆盖了本页所有任务。',
+        alt: '前视相机画面，红色方块上画着品红准星',
+      },
+      {
+        k: '02 · 事件触发校验',
+        h: '按事件校验，而不是按时钟。',
+        p: '本体感受监控器只在抓取并抬升、松开、手臂静止或超时后才调用校验器。每次判定会走向推进、就地重试，或回零后重规划。',
+      },
+      {
+        k: '03 · 情景记忆',
+        h: '记住相机看不到的东西。',
+        p: '在第一个动作之前，关键帧和抗遮挡追踪器就把规则、顺序和位置写进共享的工作记忆。靠这些，智能体在 10 次中有 9 次找到了被换位杯子盖住的方块。',
+        alt: '被换位杯子下三个方块的追踪轨迹，用彩色弧线表示',
+      },
+    ],
+  },
+}[lang];
+---
+
+<section class="section" id="overview">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2a}<br />{T.h2b}</h2>
+      <p class="lede">{T.lede}</p>
+    </div>
+
+    <div class="hl-grid">
+      <article class="hl" data-reveal>
+        <div class="hl-media">
+          <img src={asset('media/hl_reticle.jpg')} width="416" height="311" loading="lazy" alt={T.items[0].alt} />
+        </div>
+        <span class="hl-k mono">{T.items[0].k}</span>
+        <h3>{T.items[0].h}</h3>
+        <p>{T.items[0].p}</p>
+      </article>
+
+      <article class="hl" data-reveal>
+        <div class="hl-media hl-media-plot">
+          <EventTimeline compact lang={lang} />
+        </div>
+        <span class="hl-k mono">{T.items[1].k}</span>
+        <h3>{T.items[1].h}</h3>
+        <p>{T.items[1].p}</p>
+      </article>
+
+      <article class="hl" data-reveal>
+        <div class="hl-media">
+          <img src={asset('media/hl_mot.jpg')} width="476" height="352" loading="lazy" alt={T.items[2].alt} />
+        </div>
+        <span class="hl-k mono">{T.items[2].k}</span>
+        <h3>{T.items[2].h}</h3>
+        <p>{T.items[2].p}</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+  }
+  .hl {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hl-media {
+    aspect-ratio: 4 / 3;
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    margin-bottom: 12px;
+  }
+  .hl-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hl-media-plot {
+    display: grid;
+    align-items: center;
+    padding: 10px 12px 4px;
+    background: var(--surface);
+  }
+  .hl-k {
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    text-transform: uppercase;
+  }
+  .hl h3 {
+    font-size: 21px;
+    letter-spacing: -0.02em;
+  }
+  .hl p {
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  @media (max-width: 960px) {
+    .hl-grid {
+      grid-template-columns: 1fr;
+      gap: 48px;
+      max-width: 560px;
+    }
+  }
+</style>

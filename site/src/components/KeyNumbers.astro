@@ -1,0 +1,181 @@
+---
+import { longsortLadder, longsortExtras, membenchTotal, track1, pct } from '../data/results';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const ours = longsortLadder.find((r) => r.kind === 'ours')!;
+const flat = longsortLadder.find((r) => r.id === 'B1')!;
+const t1 = track1.map((r) => pct(r.ours.succ).toFixed(0)).join(' / ');
+const maxVram = Math.round(Math.max(...track1.map((r) => r.ours.vramMB)));
+const memStd = pct(membenchTotal.std).toFixed(0);
+
+const items = {
+  en: [
+    {
+      value: `${pct(ours.l2).toFixed(0)}%`,
+      label: 'LongSort L2-OOD',
+      note: `Unseen 8-step bimanual compositions. ${ours.l2.k}/${ours.l2.n} vs ${flat.l2.k}/${flat.l2.n} for a same-size end-to-end policy.`,
+    },
+    {
+      value: `${pct(membenchTotal.budget).toFixed(0)}%`,
+      label: 'SO101-MemBench',
+      note: `Five episodic-memory suites, one set of weights. ${membenchTotal.budget.k}/${membenchTotal.budget.n} at 2.0× budget, ${memStd}% at the standard limit.`,
+    },
+    {
+      value: t1,
+      unit: '%',
+      compact: true,
+      label: 'Track 1 · Lift / Stack / Sort',
+      note: `ACT from RGB, prompt and joints only. ≤ ${maxVram} MB VRAM, under 1 ms per step.`,
+    },
+    {
+      value: `${longsortExtras.vlmCallsPerEpisode}`,
+      label: 'VLM calls per episode',
+      note: 'Verification fires on gripper events, not on a clock, across an 8-subgoal L2 episode.',
+    },
+  ],
+  zh: [
+    {
+      value: `${pct(ours.l2).toFixed(0)}%`,
+      label: 'LongSort L2-OOD',
+      note: `未见过的 8 步双臂组合。成功 ${ours.l2.k}/${ours.l2.n}，同等规模端到端策略为 ${flat.l2.k}/${flat.l2.n}。`,
+    },
+    {
+      value: `${pct(membenchTotal.budget).toFixed(0)}%`,
+      label: 'SO101-MemBench',
+      note: `五类情景记忆任务，同一套权重。2.0× 预算下 ${membenchTotal.budget.k}/${membenchTotal.budget.n}，标准步数上限下 ${memStd}%。`,
+    },
+    {
+      value: t1,
+      unit: '%',
+      compact: true,
+      label: 'Track 1 · Lift / Stack / Sort',
+      note: `ACT 只用 RGB、指令和关节角。显存 ≤ ${maxVram} MB，单步不到 1 ms。`,
+    },
+    {
+      value: `${longsortExtras.vlmCallsPerEpisode}`,
+      label: '每回合 VLM 调用次数',
+      note: '一个 8 子目标的 L2 回合中，校验由夹爪事件触发，而不是定时轮询。',
+    },
+  ],
+}[lang];
+const aria = { en: 'Key results', zh: '核心结果' }[lang];
+---
+
+<section class="keynums" aria-label={aria}>
+  <div class="container">
+    <dl class="grid">
+      {
+        items.map((it) => (
+          <div class="item" data-reveal>
+            <dt class="label">{it.label}</dt>
+            <dd class={`value num ${it.compact ? 'value-compact' : ''}`}>
+              {it.compact
+                ? it.value.split(' / ').map((part, i) => (
+                    <>
+                      {i > 0 && <span class="slash">/</span>}
+                      {part}
+                    </>
+                  ))
+                : it.value}
+              {it.unit && <span class="unit">{it.unit}</span>}
+            </dd>
+            <dd class="note">{it.note}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</section>
+
+<style>
+  .keynums {
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    background: var(--surface);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+  }
+  .item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 36px 28px 36px 0;
+  }
+  .item + .item {
+    padding-left: 28px;
+    border-left: 1px solid var(--hairline);
+  }
+  .label {
+    order: 2;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .value {
+    order: 1;
+    margin: 0;
+    font-size: clamp(34px, 3.6vw, 46px);
+    font-weight: 560;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .value-compact {
+    font-size: clamp(30px, 3.2vw, 42px);
+  }
+  .slash {
+    display: inline-block;
+    margin: 0 0.12em;
+    font-weight: 300;
+    font-size: 0.7em;
+    color: var(--ink-3);
+    transform: translateY(-0.08em);
+  }
+  .unit {
+    font-size: 0.55em;
+    margin-left: 2px;
+    color: var(--ink-2);
+  }
+  .item:first-child .value {
+    color: var(--accent);
+  }
+  .note {
+    order: 3;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  @media (max-width: 1000px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .item:nth-child(3) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .item:nth-child(n + 3) {
+      border-top: 1px solid var(--hairline);
+    }
+  }
+  @media (max-width: 560px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+    .item,
+    .item + .item {
+      padding: 24px 0;
+      border-left: 0;
+    }
+    .item + .item {
+      border-top: 1px solid var(--hairline);
+    }
+  }
+</style>

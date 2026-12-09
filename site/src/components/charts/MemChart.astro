@@ -1,0 +1,339 @@
+---
+import { membench, membenchTotal, pct, wilson } from '../../data/results';
+import { tr, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const o = membenchTotal.oursM1M5;
+const b0 = membenchTotal.baselineM1M5;
+const T = {
+  en: {
+    aria: 'SO101-MemBench success per suite at the standard step limit and with a 2.0× budget',
+    suite: 'Suite',
+    shows: 'What it shows',
+    allName: 'All five suites',
+    allDim: 'n = 50, one set of weights',
+    allBase: 'no memory on M1 + M5, 1/10',
+    allHl: `M1 + M5 head-to-head: ${o.k}/${o.n} vs ${b0.k}/${b0.n}`,
+    srStd: 'at the standard limit',
+    srBud: 'with a 2.0× budget',
+    srBase: 'baseline',
+    lStd: 'standard step limit',
+    lBud: '2.0× budget (T<sub>obs</sub> + 2 T<sub>nominal</sub>, 21–75 s)',
+    lBand: 'Wilson 95% interval',
+    lBase: 'no-memory or random baseline',
+  },
+  zh: {
+    aria: 'SO101-MemBench 各套件在标准步数上限与 2.0× 预算下的成功率',
+    suite: '任务套件',
+    shows: '说明',
+    allName: '五个套件合计',
+    allDim: 'n = 50，同一套权重',
+    allBase: 'M1 + M5 无记忆基线，1/10',
+    allHl: `M1 + M5 同任务对比：${o.k}/${o.n} 对 ${b0.k}/${b0.n}`,
+    srStd: '（标准上限）',
+    srBud: '（2.0× 预算）',
+    srBase: '基线',
+    lStd: '标准步数上限',
+    lBud: '2.0× 预算（T<sub>obs</sub> + 2 T<sub>nominal</sub>，约 21–75 s）',
+    lBand: 'Wilson 95% 置信区间',
+    lBase: '无记忆或随机基线',
+  },
+}[lang];
+
+const rows = [
+  ...membench.map((r) => ({
+    ...r,
+    dimension: tr(r.dimension, lang),
+    highlight: tr(r.highlight, lang),
+    baseline: r.baseline ? { value: r.baseline.value, label: tr(r.baseline.label, lang) } : undefined,
+    total: false,
+  })),
+  {
+    id: 'Σ',
+    name: T.allName,
+    dimension: T.allDim,
+    std: membenchTotal.std,
+    budget: membenchTotal.budget,
+    baseline: { value: pct(membenchTotal.baselineM1M5), label: T.allBase },
+    highlight: T.allHl,
+    total: true,
+  },
+];
+---
+
+<div class="mem" role="table" aria-label={T.aria}>
+  <div class="mh" role="row">
+    <span role="columnheader">{T.suite}</span>
+    <span role="columnheader" class="ticks num" aria-hidden="true">
+      <i style="left:0%">0</i><i style="left:25%">25</i><i style="left:50%">50</i><i style="left:75%">75</i><i style="left:100%">100%</i>
+    </span>
+    <span role="columnheader">{T.shows}</span>
+  </div>
+  {
+    rows.map((r) => {
+      const s = pct(r.std);
+      const b = pct(r.budget);
+      const [lo, hi] = wilson(r.budget);
+      return (
+        <div class={`mr ${r.total ? 'is-total' : ''}`} role="row">
+          <span class="who" role="cell">
+            <span class="id mono">{r.id}</span>
+            <span>
+              <strong>{r.name}</strong>
+              <span class="dim">{r.dimension}</span>
+            </span>
+          </span>
+          <span class="plot" role="cell">
+            <span class="grid" aria-hidden="true">
+              <i style="left:25%" />
+              <i style="left:50%" />
+              <i style="left:75%" />
+            </span>
+            <span class="band" style={`--lo:${lo}%; --hi:${hi}%`} aria-hidden="true" />
+            <span class="link" style={`--a:${s}%; --b:${b}%`} aria-hidden="true" />
+            {r.baseline && <span class="base" style={`--x:${r.baseline.value}%`} title={r.baseline.label} aria-hidden="true" />}
+            <span class="dot dot-std" style={`--x:${s}%`} aria-hidden="true" />
+            <span class="dot dot-bud" style={`--x:${b}%`} aria-hidden="true" />
+            <span class="sr-only">
+              {r.std.k}/{r.std.n} {T.srStd}, {r.budget.k}/{r.budget.n} {T.srBud}
+              {r.baseline ? `, ${T.srBase} ${r.baseline.label}` : ''}
+            </span>
+          </span>
+          <span class="nums" role="cell">
+            <span class="num">
+              <b>{b.toFixed(0)}%</b> <span class="std">({s.toFixed(0)}%)</span>
+            </span>
+            <span class="hl">{r.highlight}</span>
+          </span>
+        </div>
+      );
+    })
+  }
+  <p class="mf">
+    <span class="key"><span class="lg lg-std"></span> {T.lStd}</span>
+    <span class="key"><span class="lg lg-bud"></span> <span set:html={T.lBud} /></span>
+    <span class="key"><span class="lg lg-band"></span> {T.lBand}</span>
+    <span class="key"><span class="lg lg-base"></span> {T.lBase}</span>
+  </p>
+</div>
+
+<style>
+  .mem {
+    display: grid;
+    border-top: 1px solid var(--hairline);
+  }
+  .mh,
+  .mr {
+    display: grid;
+    grid-template-columns: minmax(230px, 1fr) minmax(0, 1.5fr) minmax(200px, 0.9fr);
+    gap: 32px;
+    align-items: center;
+  }
+  .mh {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--hairline);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .ticks {
+    position: relative;
+    height: 14px;
+    letter-spacing: 0;
+  }
+  .ticks i {
+    position: absolute;
+    font-style: normal;
+    transform: translateX(-50%);
+  }
+  .ticks i:first-child {
+    transform: none;
+  }
+  .ticks i:last-child {
+    transform: translateX(-100%);
+  }
+  .mr {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .mr.is-total {
+    border-top: 1px solid var(--hairline-3);
+    margin-top: -1px;
+  }
+  .who {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .who > span:last-child {
+    display: grid;
+    gap: 2px;
+  }
+  .id {
+    flex: none;
+    width: 26px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .who strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .dim {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .plot {
+    position: relative;
+    height: 28px;
+  }
+  .grid i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--hairline);
+  }
+  .plot::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px solid var(--hairline-2);
+  }
+  .band {
+    position: absolute;
+    top: 50%;
+    height: 14px;
+    transform: translateY(-50%);
+    left: var(--lo);
+    width: calc(var(--hi) - var(--lo));
+    border-radius: 7px;
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+    opacity: 0.8;
+  }
+  .link {
+    position: absolute;
+    top: 50%;
+    left: var(--a);
+    width: calc(var(--b) - var(--a));
+    border-top: 2px solid var(--accent);
+    transform: translateY(-1px);
+  }
+  .dot {
+    position: absolute;
+    top: 50%;
+    left: var(--x);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .dot-std {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .dot-bud {
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .base {
+    position: absolute;
+    top: 50%;
+    left: var(--x);
+    width: 9px;
+    height: 9px;
+    background: var(--ink-3);
+    transform: translate(-50%, -50%) rotate(45deg);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .nums {
+    display: grid;
+    gap: 2px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .nums b {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .is-total .nums b {
+    color: var(--accent-ink);
+  }
+  .std {
+    color: var(--ink-3);
+  }
+  .mf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding-top: 16px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .lg {
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+  }
+  .lg:first-child {
+    margin-left: 0;
+  }
+  .lg-std {
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .lg-bud {
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .lg-band {
+    width: 18px;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+  }
+  .lg-base {
+    width: 8px;
+    height: 8px;
+    background: var(--ink-3);
+    transform: rotate(45deg);
+  }
+  @media (max-width: 860px) {
+    .mh {
+      grid-template-columns: 1fr;
+    }
+    .mh > span:first-child,
+    .mh > span:last-child {
+      display: none;
+    }
+    .mr {
+      grid-template-columns: 1fr auto;
+      grid-template-areas: 'who nums' 'plot plot';
+      gap: 10px 16px;
+    }
+    .who {
+      grid-area: who;
+    }
+    .plot {
+      grid-area: plot;
+    }
+    .nums {
+      grid-area: nums;
+      text-align: right;
+    }
+    .hl {
+      display: none;
+    }
+  }
+</style>

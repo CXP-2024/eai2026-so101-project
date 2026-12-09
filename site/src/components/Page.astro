@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from './Nav.astro';
+import Hero from './Hero.astro';
+import KeyNumbers from './KeyNumbers.astro';
+import Highlights from './Highlights.astro';
+import ArchitectureSection from './ArchitectureSection.astro';
+import Method from './Method.astro';
+import Benchmarks from './Benchmarks.astro';
+import Results from './Results.astro';
+import Demos from './Demos.astro';
+import Limitations from './Limitations.astro';
+import Reproduce from './Reproduce.astro';
+import Footer from './Footer.astro';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+---
+
+<Base lang={lang}>
+  <Nav lang={lang} />
+  <main id="main">
+    <Hero lang={lang} />
+    <KeyNumbers lang={lang} />
+    <Highlights lang={lang} />
+    <ArchitectureSection lang={lang} />
+    <Method lang={lang} />
+    <Benchmarks lang={lang} />
+    <Results lang={lang} />
+    <Demos lang={lang} />
+    <Limitations lang={lang} />
+    <Reproduce lang={lang} />
+  </main>
+  <Footer lang={lang} />
+</Base>

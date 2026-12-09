@@ -1,0 +1,104 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '../styles/global.css';
+import { meta } from '../data/content';
+import { asset } from '../lib/paths';
+import { LANGS, htmlLang, langPath, tr, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const pageUrl = (l: Lang) => new URL(asset(langPath[l]), Astro.site).toString();
+const canonical = pageUrl(lang);
+const ogImage = new URL(asset('media/hero_l2_scene.jpg'), Astro.site).toString();
+const skip = { en: 'Skip to content', zh: '跳到正文' }[lang];
+---
+
+<!doctype html>
+<html lang={htmlLang[lang]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{meta.name} · SO-101</title>
+    <meta name="description" content={tr(meta.description, lang)} />
+    <link rel="canonical" href={canonical} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={htmlLang[l]} href={pageUrl(l)} />)}
+    <link rel="alternate" hreflang="x-default" href={pageUrl('en')} />
+    <link rel="icon" type="image/svg+xml" href={asset('favicon.svg')} />
+    <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={lang === 'zh' ? 'zh_CN' : 'en_US'} />
+    <meta property="og:title" content={tr(meta.title, lang)} />
+    <meta property="og:description" content={tr(meta.description, lang)} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        try {
+          var t = localStorage.getItem('theme');
+          if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t);
+        } catch (e) {}
+        root.classList.add('js');
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('js-reveal');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">{skip}</a>
+    <slot />
+    <script>
+      // Reveal-on-scroll, once per element.
+      const els = document.querySelectorAll<HTMLElement>('[data-reveal]');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const en of entries) {
+              if (en.isIntersecting) {
+                en.target.classList.add('is-in');
+                io.unobserve(en.target);
+              }
+            }
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+        );
+        els.forEach((el) => io.observe(el));
+      } else {
+        els.forEach((el) => el.classList.add('is-in'));
+      }
+
+      // Land on the requested section when arriving with a #hash (e.g. after switching
+      // language); smooth scrolling and late layout can otherwise leave the page at the top.
+      const jumpToHash = () => {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        const target = id ? document.getElementById(id) : null;
+        if (target && Math.abs(target.getBoundingClientRect().top) > 120) {
+          target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+      };
+      if (document.readyState === 'complete') jumpToHash();
+      else window.addEventListener('load', jumpToHash, { once: true });
+    </script>
+    <style is:global>
+      .skip {
+        position: absolute;
+        left: 12px;
+        top: -48px;
+        z-index: 100;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 14px;
+      }
+      .skip:focus {
+        top: 12px;
+      }
+    </style>
+  </body>
+</html>

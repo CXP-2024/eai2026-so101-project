@@ -1,0 +1,314 @@
+---
+import { reproduce, bibtex, meta } from '../data/content';
+import { checkpoints, datasets } from '../data/results';
+import { tr, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const totalEpisodes = datasets.reduce((s, d) => s + d.episodes, 0).toLocaleString('en-US');
+
+const T = {
+  en: {
+    eyebrow: 'Reproduce',
+    h2: 'Run it yourself.',
+    lede1: 'Everything is in',
+    repo: 'the repository',
+    lede2: ': environments, scripted experts, training and evaluation scripts. Full command reference in',
+    group: 'Command group',
+    copy: 'Copy',
+    copied: 'Copied',
+    copyFail: 'Select & copy',
+    ckpt: 'Checkpoints',
+    cols: ['Role', 'Path', 'Config', 'Metric'],
+    data: 'Demonstration data',
+    eps: `${totalEpisodes} episodes`,
+    dsNote: 'Scripted 5-DoF IK expert, success-filtered, 20 Hz. Only RGB, joints, prompts and actions are stored for training; cube poses are kept for offline scoring only.',
+    citeEyebrow: 'Citation',
+    citeH2: 'Cite this work',
+  },
+  zh: {
+    eyebrow: '复现',
+    h2: '自己动手跑一遍。',
+    lede1: '所有内容都在',
+    repo: '代码仓库',
+    lede2: '中：仿真环境、脚本专家、训练与评测脚本。完整命令参见',
+    group: '命令分组',
+    copy: '复制',
+    copied: '已复制',
+    copyFail: '请手动复制',
+    ckpt: '模型权重',
+    cols: ['用途', '路径', '配置', '指标'],
+    data: '示教数据',
+    eps: `共 ${totalEpisodes} 条轨迹`,
+    dsNote: '由 5-DoF IK 脚本专家采集，只保留成功回合，20 Hz。训练只用到 RGB、关节、指令和动作；方块位姿仅保留用于离线评分。',
+    citeEyebrow: '引用',
+    citeH2: '引用本工作',
+  },
+}[lang];
+---
+
+<section class="section" id="reproduce" data-copy-labels={JSON.stringify({ copy: T.copy, copied: T.copied, fail: T.copyFail })}>
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2}</h2>
+      <p class="lede">
+        {T.lede1} <a href={meta.repo} target="_blank" rel="noreferrer">{T.repo}</a>{T.lede2}
+        <a href={meta.experiments} target="_blank" rel="noreferrer">EXPERIMENTS.md</a>{lang === 'zh' ? '。' : '.'}
+      </p>
+    </div>
+
+    <div class="code" data-tabs data-reveal>
+      <div class="code-bar">
+        <div class="seg" role="tablist" aria-label={T.group}>
+          {
+            reproduce.map((r, i) => (
+              <button type="button" role="tab" id={`ctab-${r.id}`} aria-controls={`cpanel-${r.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={r.id}>
+                {tr(r.label, lang)}
+              </button>
+            ))
+          }
+        </div>
+        <button type="button" class="btn btn-sm copy" data-copy-active>{T.copy}</button>
+      </div>
+      {
+        reproduce.map((r, i) => (
+          <pre class="code-body" role="tabpanel" id={`cpanel-${r.id}`} aria-labelledby={`ctab-${r.id}`} data-panel={r.id} hidden={i !== 0}><code>{tr(r.code, lang)}</code></pre>
+        ))
+      }
+    </div>
+
+    <div class="assets">
+      <div data-reveal>
+        <h3>{T.ckpt}</h3>
+        <table>
+          <thead>
+            <tr><th>{T.cols[0]}</th><th>{T.cols[1]}</th><th>{T.cols[2]}</th><th class="r">{T.cols[3]}</th></tr>
+          </thead>
+          <tbody>
+            {
+              checkpoints.map((c) => (
+                <tr>
+                  <td>{tr(c.role, lang)}</td>
+                  <td class="mono path">{c.path}</td>
+                  <td class="mono">{tr(c.spec, lang)}</td>
+                  <td class="mono r">{tr(c.metric, lang)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <div data-reveal>
+        <h3>{T.data} <span class="num muted">· {T.eps}</span></h3>
+        <ul class="ds">
+          {
+            datasets.map((d) => (
+              <li>
+                <span class="num">{d.episodes}</span>
+                <span>
+                  <strong class="mono">{d.name}</strong>
+                  <span class="muted">{tr(d.note, lang)}</span>
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="ds-note">{T.dsNote}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="citation">
+  <div class="container cite">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.citeEyebrow}</p>
+      <h2 class="h2">{T.citeH2}</h2>
+    </div>
+    <div class="code" data-reveal>
+      <div class="code-bar">
+        <span class="mono muted">BibTeX</span>
+        <button type="button" class="btn btn-sm copy" data-copy-target="bibtex">{T.copy}</button>
+      </div>
+      <pre class="code-body" id="bibtex"><code>{bibtex}</code></pre>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('#reproduce [data-tabs]').forEach((root) => {
+    const tabs = root.querySelectorAll<HTMLButtonElement>('[data-tab]');
+    const panels = root.querySelectorAll<HTMLElement>('[data-panel]');
+    tabs.forEach((t) =>
+      t.addEventListener('click', () => {
+        tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+        panels.forEach((p) => (p.hidden = p.dataset.panel !== t.dataset.tab));
+      }),
+    );
+  });
+
+  const labels: { copy: string; copied: string; fail: string } = JSON.parse(
+    document.querySelector<HTMLElement>('[data-copy-labels]')?.dataset.copyLabels ?? '{"copy":"Copy","copied":"Copied","fail":"Select & copy"}',
+  );
+
+  async function copyText(text: string, btn: HTMLButtonElement) {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = labels.copied;
+    } catch {
+      btn.textContent = labels.fail;
+    }
+    window.setTimeout(() => (btn.textContent = labels.copy), 1600);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-active]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const root = btn.closest('[data-tabs]');
+      const panel = root?.querySelector<HTMLElement>('[data-panel]:not([hidden])');
+      if (panel) copyText(panel.innerText, btn);
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-target]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const el = document.getElementById(btn.dataset.copyTarget!);
+      if (el) copyText(el.innerText, btn);
+    }),
+  );
+</script>
+
+<style>
+  .code {
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .code-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .code-bar > .mono {
+    padding-left: 6px;
+    font-size: 12px;
+  }
+  .code-body {
+    margin: 0;
+    padding: 20px 22px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.7;
+    background: var(--bg-sunk);
+    color: var(--ink);
+    tab-size: 2;
+  }
+  .assets {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 48px;
+    margin-top: 64px;
+  }
+  .assets h3 {
+    font-size: 18px;
+    margin-bottom: 16px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 0 12px 10px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  td {
+    padding: 12px 12px 12px 0;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: top;
+  }
+  td.mono {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .path {
+    overflow-wrap: anywhere;
+  }
+  .r {
+    text-align: right;
+    padding-right: 0;
+    white-space: nowrap;
+  }
+  .ds {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .ds li {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 13.5px;
+  }
+  .ds li > .num {
+    font-weight: 600;
+    text-align: right;
+  }
+  .ds strong {
+    display: block;
+    font-weight: 500;
+    font-size: 12.5px;
+  }
+  .ds-note {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  @media (max-width: 960px) {
+    .assets {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 640px) {
+    thead {
+      display: none;
+    }
+    table,
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+    tr {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    td {
+      padding: 2px 0;
+      border: 0;
+    }
+    .r {
+      text-align: left;
+    }
+    td:first-child {
+      font-weight: 600;
+    }
+  }
+</style>

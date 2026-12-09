@@ -1,0 +1,193 @@
+---
+import Track1Chart from './charts/Track1Chart.astro';
+import LadderChart from './charts/LadderChart.astro';
+import MemChart from './charts/MemChart.astro';
+import RealChart from './charts/RealChart.astro';
+import { allSeven, longsortExtras, membenchTotal, realRobot, realRobotExtras, maePct, pct } from '../data/results';
+import { meta } from '../data/content';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const stack = realRobot.find((r) => r.task === 'Stack')!;
+const s7 = `${allSeven.std.k}/${allSeven.std.n} (${pct(allSeven.std).toFixed(1)}%)`;
+const b7 = `${allSeven.budget.k}/${allSeven.budget.n} (${pct(allSeven.budget).toFixed(0)}%)`;
+const base = pct(membenchTotal.baselineM1M5).toFixed(0);
+const ours = pct(membenchTotal.oursM1M5).toFixed(0);
+const memAll = pct(membenchTotal.budget).toFixed(0);
+const { medianMM, thresholdMM } = membenchTotal.m3;
+const hz = `${realRobotExtras.runnerHz[0]}–${realRobotExtras.runnerHz[1]} Hz`;
+
+const T = {
+  en: {
+    eyebrow: 'Results',
+    h2: 'Every number below is a closed-loop rollout or a held-out split.',
+    lede: `One set of Pick / Place weights for all long-horizon and memory suites: ${s7} under the standard step limits and ${b7} with a 2.0× budget. Full tables are in`,
+    r1k: 'R1 · Track 1',
+    r1h: 'A small ACT beats a 450M VLA on the course tasks, with 6–10× less memory.',
+    r1p: 'Only RGB, the prompt and joint angles go in. All three tasks clear the 50% full-credit bar.',
+    r2k: 'R2 · LongSort OOD',
+    r2h: 'Visual prompts are what unlock unseen compositions.',
+    r2p: `With the same capacity, end-to-end and language-only skills stay at or near zero. Winning L2 episodes take ${longsortExtras.l2WinSteps} steps on average, faster than the privileged expert’s ${longsortExtras.expertSteps}.`,
+    r3k: 'R3 · SO101-MemBench',
+    r3h: `On the same cue tasks, memory is the difference between ${base}% and ${ours}%.`,
+    r3p: `Each suite needs information that is no longer in the current frame; across all five the agent reaches ${memAll}%. M3 returns red to its unmarked start with a median error of ${medianMM} mm (threshold ${thresholdMM} mm).`,
+    r4k: 'R4 · Real robot, 30 Hz',
+    r4h: 'Label-preserving augmentation keeps the real-robot policy steady under lighting and pose shifts.',
+    r4p: 'Hold-out action error (h16 MAE, % of full servo range) on the official demonstrations. Without augmentation the error grows by about 30% under perturbation; with it, the change is under 2%.',
+    f1: 'perturbed error on Sort vs. no augmentation',
+    f2: 'clean error on Stack (100 demos, 6-DoF)',
+    f3: 'policy runner on an H20, against a 30 Hz control budget',
+  },
+  zh: {
+    eyebrow: '实验结果',
+    h2: '下面每个数字都来自闭环实测或留出集评测。',
+    lede: `所有长时程与记忆套件共用一套 Pick / Place 权重：标准步数上限下 ${s7}，2.0× 预算下 ${b7}。完整表格见`,
+    r1k: 'R1 · Track 1',
+    r1h: '在课程任务上，小型 ACT 胜过 450M 的 VLA，显存只需其 1/6 到 1/10。',
+    r1p: '输入只有 RGB、指令和关节角。三个任务都越过了 50% 的课程满分线。',
+    r2k: 'R2 · LongSort OOD',
+    r2h: '视觉提示是泛化到未见组合的关键。',
+    r2p: `在同等容量下，端到端策略和纯语言技能的成功率都在零附近。L2 成功回合平均用 ${longsortExtras.l2WinSteps} 步，比特权脚本专家的 ${longsortExtras.expertSteps} 步还快。`,
+    r3k: 'R3 · SO101-MemBench',
+    r3h: `同样的线索任务，有没有记忆就是 ${base}% 和 ${ours}% 的差别。`,
+    r3p: `每个套件都需要当前画面里已经看不到的信息；五个套件合计达到 ${memAll}%。M3 把红块送回无标记的起始位置，误差中位数 ${medianMM} mm（阈值 ${thresholdMM} mm）。`,
+    r4k: 'R4 · 真机 30 Hz',
+    r4h: '保标签数据增强让真机策略在光照和位姿变化下保持稳定。',
+    r4p: '指标为官方示教留出集上的动作误差（h16 MAE，占舵机全行程的百分比）。不做增强时，扰动下误差上升约 30%；做了增强后，变化不到 2%。',
+    f1: 'Sort 扰动误差（相对无增强）',
+    f2: 'Stack 干净输入误差（100 条示教，6 自由度）',
+    f3: 'H20 上的策略推理频率，控制预算为 30 Hz',
+  },
+}[lang];
+---
+
+<section class="section" id="results">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2}</h2>
+      <p class="lede">
+        {T.lede} <a href={meta.docs} target="_blank" rel="noreferrer">ARCHITECTURE_AND_RESULTS.md</a>{lang === 'zh' ? '。' : '.'}
+      </p>
+    </div>
+
+    <article class="res" data-reveal>
+      <header>
+        <span class="res-k mono">{T.r1k}</span>
+        <h3>{T.r1h}</h3>
+        <p>{T.r1p}</p>
+      </header>
+      <Track1Chart lang={lang} />
+    </article>
+
+    <article class="res" data-reveal>
+      <header>
+        <span class="res-k mono">{T.r2k}</span>
+        <h3>{T.r2h}</h3>
+        <p>{T.r2p}</p>
+      </header>
+      <LadderChart lang={lang} />
+    </article>
+
+    <article class="res" data-reveal>
+      <header>
+        <span class="res-k mono">{T.r3k}</span>
+        <h3>{T.r3h}</h3>
+        <p>{T.r3p}</p>
+      </header>
+      <MemChart lang={lang} />
+    </article>
+
+    <article class="res res-split" data-reveal>
+      <header>
+        <span class="res-k mono">{T.r4k}</span>
+        <h3>{T.r4h}</h3>
+        <p>{T.r4p}</p>
+        <ul class="facts">
+          <li>
+            <b class="num">{realRobotExtras.sortPerturbedGain}%</b>
+            <span>{T.f1}</span>
+          </li>
+          <li>
+            <b class="num">{maePct(stack.aug.clean).toFixed(2)}%</b>
+            <span>{T.f2}</span>
+          </li>
+          <li>
+            <b class="num">{hz}</b>
+            <span>{T.f3}</span>
+          </li>
+        </ul>
+      </header>
+      <RealChart lang={lang} />
+    </article>
+  </div>
+</section>
+
+<style>
+  .res {
+    display: grid;
+    gap: 28px;
+    padding: 48px 0 64px;
+    border-top: 1px solid var(--hairline);
+  }
+  .res:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .res header {
+    display: grid;
+    gap: 10px;
+    max-width: 760px;
+  }
+  .res-k {
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+  }
+  .res h3 {
+    font-size: clamp(22px, 2.4vw, 28px);
+    letter-spacing: -0.025em;
+  }
+  .res header p {
+    color: var(--ink-2);
+  }
+  .res-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 48px;
+    align-items: start;
+  }
+  .facts {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+    display: grid;
+    gap: 14px;
+  }
+  .facts li {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 12px;
+    align-items: baseline;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .facts b {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  @media (max-width: 960px) {
+    .res-split {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+  }
+</style>

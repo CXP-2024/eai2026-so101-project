@@ -1,0 +1,225 @@
+---
+import { longsortTasks, memTasks, type Task } from '../data/content';
+import { asset } from '../lib/paths';
+import { tr, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    eyebrow: 'Benchmarks',
+    h2: 'Nine new tasks on top of the course’s three.',
+    lede: 'All run in SAPIEN 3 at 20 Hz with the course’s distorted front camera, two wrist cameras and 12-DoF joint state. Success predicates are strict: objects must be at rest, released, and stable for several steps.',
+    tabs: 'Benchmark suite',
+    ls: 'Long-horizon bimanual sorting and stacking from language. Test splits use colour-to-zone or stacking compositions never seen in training.',
+    mb: 'Five suites that cannot be solved from the current frame alone. Arms stay home during cue phases so the camera sees everything once.',
+    initial: 'initial state',
+    success: 'success',
+    budget: 'budget',
+  },
+  zh: {
+    eyebrow: '基准任务',
+    h2: '在课程三个任务之外，新增九个任务。',
+    lede: '全部在 SAPIEN 3 中以 20 Hz 运行，使用课程同款畸变前视相机、两个腕部相机和 12 自由度关节状态。成功判定很严格：物体必须静止、已松开，并连续稳定若干步。',
+    tabs: '基准套件',
+    ls: '根据自然语言完成长时程双臂分拣与叠放。测试集使用训练中从未出现过的颜色到区域映射或叠放组合。',
+    mb: '五个仅凭当前画面无法完成的任务。线索阶段双臂保持在初始位，保证相机能完整看到一次线索。',
+    initial: '初始状态',
+    success: '成功判定',
+    budget: '步数上限',
+  },
+}[lang];
+
+const groups: { id: string; label: string; intro: string; tasks: Task[] }[] = [
+  { id: 'longsort', label: 'LongSort', intro: T.ls, tasks: longsortTasks },
+  { id: 'membench', label: 'SO101-MemBench', intro: T.mb, tasks: memTasks },
+];
+---
+
+<section class="section" id="benchmarks">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2}</h2>
+      <p class="lede">{T.lede}</p>
+    </div>
+
+    <div class="bm" data-tabs>
+      <div class="seg" role="tablist" aria-label={T.tabs}>
+        {
+          groups.map((g, i) => (
+            <button type="button" role="tab" id={`tab-${g.id}`} aria-controls={`panel-${g.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={g.id}>
+              {g.label}
+              <span class="count num">{g.tasks.length}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      {
+        groups.map((g, i) => (
+          <div class="panel" role="tabpanel" id={`panel-${g.id}`} aria-labelledby={`tab-${g.id}`} data-panel={g.id} hidden={i !== 0}>
+            <p class="panel-intro">{g.intro}</p>
+            <ul class="tasks">
+              {g.tasks.map((t) => (
+                <li class="task">
+                  <div class="task-img">
+                    <img src={asset(t.img)} alt={`${t.name} ${T.initial}`} loading="lazy" />
+                  </div>
+                  <div class="task-head">
+                    <h3>{t.name}</h3>
+                    <span class="chip">{tr(t.tag, lang)}</span>
+                  </div>
+                  <p class="task-setup">{tr(t.setup, lang)}</p>
+                  <dl class="task-meta">
+                    <div>
+                      <dt>{T.success}</dt>
+                      <dd>{tr(t.success, lang)}</dd>
+                    </div>
+                    <div>
+                      <dt>{T.budget}</dt>
+                      <dd class="num">{tr(t.budget, lang)}</dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((root) => {
+    const tabs = root.querySelectorAll<HTMLButtonElement>('[data-tab]');
+    const panels = root.querySelectorAll<HTMLElement>('[data-panel]');
+    const select = (id: string) => {
+      tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
+      panels.forEach((p) => (p.hidden = p.dataset.panel !== id));
+    };
+    tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.tab!)));
+  });
+</script>
+
+<style>
+  .bm {
+    display: grid;
+    gap: 28px;
+  }
+  .bm .seg {
+    justify-self: start;
+  }
+  .count {
+    margin-left: 6px;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  .panel-intro {
+    color: var(--ink-2);
+    max-width: var(--measure);
+    margin-bottom: 8px;
+  }
+  .tasks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .task {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'img head meta'
+      'img setup meta';
+    grid-template-rows: auto 1fr;
+    column-gap: 32px;
+    row-gap: 8px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .task-img {
+    grid-area: img;
+    display: grid;
+    place-items: center;
+    height: 132px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .task-img img {
+    max-height: 100%;
+    width: auto;
+    object-fit: contain;
+  }
+  .task-head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .task-head h3 {
+    font-size: 18px;
+  }
+  .task-setup {
+    grid-area: setup;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  .task-meta {
+    grid-area: meta;
+    margin: 0;
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    font-size: 14px;
+  }
+  .task-meta dt {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+    margin-bottom: 2px;
+  }
+  .task-meta dd {
+    margin: 0;
+    color: var(--ink);
+  }
+  @media (max-width: 900px) {
+    .task {
+      grid-template-columns: 148px minmax(0, 1fr);
+      grid-template-areas:
+        'img head'
+        'img setup'
+        'meta meta';
+    }
+    .task-img {
+      height: 108px;
+    }
+    .task-meta {
+      margin-top: 8px;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+    }
+  }
+  @media (max-width: 560px) {
+    .task {
+      grid-template-columns: 1fr;
+      grid-template-areas: 'img' 'head' 'setup' 'meta';
+    }
+    .task-img {
+      height: 150px;
+    }
+    .task-meta {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+  }
+</style>

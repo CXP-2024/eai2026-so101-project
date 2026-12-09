@@ -1,0 +1,332 @@
+---
+import { meta } from '../data/content';
+import { asset } from '../lib/paths';
+import { LANGS, htmlLang, langPath, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    links: ['Architecture', 'Method', 'Benchmarks', 'Results', 'Demos', 'Code'],
+    top: 'back to top',
+    theme: 'Toggle colour theme',
+    sections: 'Sections',
+    menu: 'Open section menu',
+    language: 'Language',
+  },
+  zh: {
+    links: ['系统架构', '方法', '基准任务', '实验结果', '演示', '代码'],
+    top: '回到顶部',
+    theme: '切换深浅色主题',
+    sections: '页面导航',
+    menu: '打开导航菜单',
+    language: '语言',
+  },
+}[lang];
+const hrefs = ['#architecture', '#method', '#benchmarks', '#results', '#demos', '#reproduce'];
+const links = hrefs.map((href, i) => ({ href, label: T.links[i] }));
+const short: Record<Lang, string> = { en: 'EN', zh: '中' };
+---
+
+<header class="nav" data-nav>
+  <div class="container nav-inner">
+    <a class="brand" href="#top" aria-label={`${meta.name}, ${T.top}`}>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="5.6" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+        <path d="M10 1.5v17M1.5 10h17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+      </svg>
+      <span>{meta.name}</span>
+    </a>
+
+    <nav class="nav-links" aria-label={T.sections}>
+      {links.map((l) => <a href={l.href}>{l.label}</a>)}
+    </nav>
+
+    <div class="nav-actions">
+      <div class="lang" role="group" aria-label={T.language}>
+        {
+          LANGS.map((l) => (
+            <a
+              href={asset(langPath[l])}
+              hreflang={htmlLang[l]}
+              lang={htmlLang[l]}
+              aria-current={l === lang ? 'page' : undefined}
+              data-lang-link
+            >
+              {short[l]}
+            </a>
+          ))
+        }
+      </div>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label={T.theme}>
+        <svg class="i-sun" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+          <path
+            d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"></path>
+        </svg>
+        <svg class="i-moon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M16.5 12.4A6.8 6.8 0 0 1 7.6 3.5a6.8 6.8 0 1 0 8.9 8.9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path>
+        </svg>
+      </button>
+      <a class="btn btn-gh" href={meta.repo} target="_blank" rel="noreferrer">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+          ></path>
+        </svg>
+        <span>GitHub</span>
+      </a>
+      <details class="nav-menu">
+        <summary aria-label={T.menu}>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 6.5h14M3 13.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+          </svg>
+        </summary>
+        <nav aria-label={T.sections}>
+          {links.map((l) => <a href={l.href}>{l.label}</a>)}
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  const nav = document.querySelector<HTMLElement>('[data-nav]');
+  const onScroll = () => nav?.classList.toggle('is-scrolled', window.scrollY > 8);
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  const root = document.documentElement;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const current = () =>
+    root.getAttribute('data-theme') ??
+    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  toggle?.addEventListener('click', () => {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      /* storage unavailable: theme still applies for this visit */
+    }
+  });
+
+  // Switching language keeps the reader on the same section.
+  document.querySelectorAll<HTMLAnchorElement>('[data-lang-link]').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      if (a.getAttribute('aria-current') === 'page') {
+        e.preventDefault();
+        return;
+      }
+      const sections = [...document.querySelectorAll<HTMLElement>('main section[id]')];
+      const here = sections.filter((s) => s.getBoundingClientRect().top <= 120).pop();
+      if (here && window.scrollY > 200) {
+        e.preventDefault();
+        window.location.href = `${a.href.split('#')[0]}#${here.id}`;
+      }
+    }),
+  );
+
+  const menu = document.querySelector<HTMLDetailsElement>('.nav-menu');
+  menu?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => menu.removeAttribute('open')));
+</script>
+
+<style>
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: 60px;
+    border-bottom: 1px solid transparent;
+    transition:
+      background var(--dur) var(--ease),
+      border-color var(--dur) var(--ease);
+  }
+  .nav.is-scrolled {
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border-bottom-color: var(--hairline);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  }
+  .nav-inner {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+  .brand svg {
+    width: 18px;
+    height: 18px;
+    color: var(--accent);
+  }
+  .nav-links {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .nav-links a {
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .nav-links a:hover {
+    color: var(--ink);
+    background: var(--surface-2);
+  }
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .lang {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    height: 36px;
+    border: 1px solid var(--hairline-2);
+    border-radius: 8px;
+    background: var(--surface-2);
+  }
+  .lang a {
+    display: grid;
+    place-items: center;
+    min-width: 30px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font: 500 12.5px/1 var(--font-sans);
+    color: var(--ink-3);
+    text-decoration: none;
+    transition:
+      background var(--dur) var(--ease),
+      color var(--dur) var(--ease);
+  }
+  .lang a:hover {
+    color: var(--ink);
+  }
+  .lang a[aria-current='page'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--hairline-2);
+    cursor: default;
+  }
+  .icon-btn,
+  .nav-menu summary {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--hairline-2);
+    background: var(--surface);
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .icon-btn:hover,
+  .nav-menu summary:hover {
+    color: var(--ink);
+    border-color: var(--hairline-3);
+  }
+  .icon-btn svg,
+  .nav-menu summary svg {
+    width: 18px;
+    height: 18px;
+  }
+  .i-moon {
+    display: none;
+  }
+  :global([data-theme='dark']) .i-sun {
+    display: none;
+  }
+  :global([data-theme='dark']) .i-moon {
+    display: block;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .i-sun {
+      display: none;
+    }
+    :global(:root:not([data-theme='light'])) .i-moon {
+      display: block;
+    }
+  }
+  .btn-gh {
+    height: 36px;
+  }
+  .nav-menu {
+    display: none;
+    position: relative;
+  }
+  .nav-menu summary {
+    list-style: none;
+  }
+  .nav-menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .nav-menu nav {
+    position: absolute;
+    right: 0;
+    top: 44px;
+    display: grid;
+    min-width: 180px;
+    padding: 6px;
+    border: 1px solid var(--hairline-2);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+  }
+  .nav-menu nav a {
+    padding: 10px 12px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 15px;
+  }
+  .nav-menu nav a:hover {
+    background: var(--surface-2);
+  }
+  @media (max-width: 960px) {
+    .nav-links {
+      display: none;
+    }
+    .nav-actions {
+      margin-left: auto;
+    }
+    .nav-menu {
+      display: block;
+    }
+  }
+  @media (max-width: 480px) {
+    .nav-inner {
+      gap: 12px;
+    }
+    .btn-gh span {
+      display: none;
+    }
+    .btn-gh {
+      width: 36px;
+      padding: 0;
+      justify-content: center;
+    }
+  }
+  @media (max-width: 360px) {
+    .brand span {
+      display: none;
+    }
+  }
+</style>

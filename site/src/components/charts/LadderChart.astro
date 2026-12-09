@@ -1,0 +1,304 @@
+---
+import { longsortLadder, pct, wilson, type Frac } from '../../data/results';
+import { tr, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    aria: 'LongSort OOD success: baselines vs ours, with Wilson 95% intervals',
+    method: 'Method',
+    l2sub: '8 subgoals · unseen groupings',
+    l3sub: '8 subgoals · unseen towers',
+    at2x: 'at 2.0×',
+    lFill: 'success rate',
+    lCi: 'Wilson 95% interval',
+    lExt: 'extra successes with a 2.0× step budget',
+    note: 'All learned methods share the 360×480, d384 capacity; hierarchical ones use the same live GLM-4.5V. B2a and B2b ran on fewer seeds (5 for L2, 3 for L3), hence their wider intervals.',
+  },
+  zh: {
+    aria: 'LongSort OOD 成功率：基线与本文方法对比，含 Wilson 95% 置信区间',
+    method: '方法',
+    l2sub: '8 个子目标 · 未见分组',
+    l3sub: '8 个子目标 · 未见叠塔',
+    at2x: '（2.0× 预算）',
+    lFill: '成功率',
+    lCi: 'Wilson 95% 置信区间',
+    lExt: '2.0× 步数预算下额外成功的部分',
+    note: '所有学习方法容量相同（360×480、d384），分层方法使用同一个在线 GLM-4.5V。B2a 和 B2b 评测的 seed 较少（L2 为 5 个，L3 为 3 个），因此置信区间更宽。',
+  },
+}[lang];
+
+const cols = [
+  { key: 'l2' as const, label: 'L2-OOD', sub: T.l2sub },
+  { key: 'l3' as const, label: 'L3-OOD', sub: T.l3sub },
+];
+
+function cell(f: Frac, extra?: Frac) {
+  const [lo, hi] = wilson(f);
+  return { w: pct(f), lo, hi, extra: extra ? pct(extra) : null, f, extraF: extra };
+}
+---
+
+<div class="ladder" role="table" aria-label={T.aria}>
+  <div class="lh" role="row">
+    <span role="columnheader">{T.method}</span>
+    {
+      cols.map((c) => (
+        <span role="columnheader" class="lh-col">
+          <b>{c.label}</b> <span>{c.sub}</span>
+        </span>
+      ))
+    }
+  </div>
+  {
+    longsortLadder.map((r) => (
+      <div class={`lr k-${r.kind}`} role="row">
+        <span class="who" role="cell">
+          <span class="id mono">{r.id}</span>
+          <span class="nm">
+            <strong>{tr(r.name, lang)}</strong>
+            <span>{tr(r.detail, lang)}</span>
+          </span>
+        </span>
+        {cols.map((c) => {
+          const v = cell(r[c.key], c.key === 'l3' ? r.l3Budget : undefined);
+          return (
+            <span class="plot" role="cell">
+              <span class="track" aria-hidden="true">
+                {v.extra !== null && <span class="ext" style={`--w:${v.extra}%`} />}
+                <span class="fill" style={`--w:${v.w}%`} />
+                <span class="ci" style={`--lo:${v.lo}%; --hi:${v.hi}%`} />
+              </span>
+              <span class="val num">
+                <b>{v.w.toFixed(0)}%</b>
+                <span>
+                  {v.f.k}/{v.f.n}
+                </span>
+                {v.extraF && (
+                  <span class="ext-lab">
+                    · {pct(v.extraF).toFixed(0)}% {T.at2x}
+                  </span>
+                )}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    ))
+  }
+  <p class="lf">
+    <span class="key"><span class="lg lg-fill"></span> {T.lFill}</span>
+    <span class="key"><span class="lg lg-ci"></span> {T.lCi}</span>
+    <span class="key"><span class="lg lg-ext"></span> {T.lExt}</span>
+    <span class="lf-note">{T.note}</span>
+  </p>
+</div>
+
+<style>
+  .ladder {
+    display: grid;
+    border-top: 1px solid var(--hairline);
+  }
+  .lh,
+  .lr {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: center;
+  }
+  .lh {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .lh > span:first-child {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .lh-col b {
+    color: var(--ink);
+    font-weight: 600;
+    margin-right: 6px;
+  }
+  .lr {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .who {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .id {
+    flex: none;
+    width: 46px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .nm {
+    display: grid;
+    gap: 2px;
+  }
+  .nm strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .nm span {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .k-ours {
+    background: linear-gradient(90deg, var(--accent-soft), transparent 70%);
+  }
+  .k-ours .id,
+  .k-ours .nm strong {
+    color: var(--accent-ink);
+  }
+  .plot {
+    display: grid;
+    gap: 6px;
+  }
+  .track {
+    position: relative;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+  .fill,
+  .ext {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--w);
+    border-radius: 4px;
+    transform-origin: left;
+  }
+  .fill {
+    background: var(--base-bar-2);
+  }
+  .k-ours .fill {
+    background: var(--accent);
+  }
+  .k-oracle .fill {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
+    background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--hairline-2) 5px 6px);
+  }
+  .ext {
+    background: repeating-linear-gradient(135deg, var(--accent-line) 0 4px, transparent 4px 8px);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+  }
+  .ci {
+    position: absolute;
+    left: var(--lo);
+    width: calc(var(--hi) - var(--lo));
+    top: 50%;
+    height: 0;
+    border-top: 1.5px solid var(--ink);
+    opacity: 0.55;
+  }
+  .ci::before,
+  .ci::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    height: 10px;
+    border-left: 1.5px solid var(--ink);
+  }
+  .ci::before {
+    left: 0;
+  }
+  .ci::after {
+    right: 0;
+  }
+  .val {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .val b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .k-ours .val b {
+    color: var(--accent-ink);
+  }
+  .ext-lab {
+    color: var(--accent-ink);
+  }
+  .lf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding-top: 16px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .lg {
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    margin-left: 8px;
+  }
+  .lg:first-child {
+    margin-left: 0;
+  }
+  .lg-fill {
+    background: var(--accent);
+  }
+  .lg-ci {
+    height: 0;
+    border-top: 1.5px solid var(--ink-2);
+  }
+  .lg-ext {
+    background: repeating-linear-gradient(135deg, var(--accent-line) 0 3px, transparent 3px 6px);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+  }
+  .lf-note {
+    flex-basis: 100%;
+    color: var(--ink-3);
+  }
+  :global(.js-reveal) [data-reveal] .fill,
+  :global(.js-reveal) [data-reveal] .ext {
+    transform: scaleX(0);
+    transition: transform 900ms var(--ease) 150ms;
+  }
+  :global(.js-reveal) [data-reveal].is-in .fill,
+  :global(.js-reveal) [data-reveal].is-in .ext {
+    transform: scaleX(1);
+  }
+  @media (max-width: 760px) {
+    .lh {
+      display: none;
+    }
+    .lr {
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 20px;
+    }
+    .who {
+      grid-column: 1 / -1;
+    }
+    .plot::before {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      color: var(--ink-3);
+    }
+    .lr .plot:nth-child(2)::before {
+      content: 'L2-OOD';
+    }
+    .lr .plot:nth-child(3)::before {
+      content: 'L3-OOD';
+    }
+  }
+</style>

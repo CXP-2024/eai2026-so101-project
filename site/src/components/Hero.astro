@@ -1,0 +1,371 @@
+---
+import { meta } from '../data/content';
+import { asset } from '../lib/paths';
+import { tr, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    h1a: 'Closed-loop VLM planning with ',
+    h1b: 'visual-prompted',
+    h1c: ' motor skills',
+    sub: 'and episodic working memory on two SO-101 arms',
+    lede: 'A cloud VLM remembers, plans and checks every subgoal, then hands the policy a single magenta reticle. A 20 Hz ACT skill does the rest, solving unseen 8-step bimanual compositions where an end-to-end policy of the same size scores zero.',
+    code: 'Code',
+    report: 'Report',
+    arch: 'Architecture',
+    results: 'Results',
+    sceneLabel: 'Front-camera view of the LongSort L2-OOD scene with the magenta reticle moving between target cubes',
+    alt: 'Top-down front camera view of four coloured cubes in the middle zone between two SO-101 arms',
+    chip: 'illustration',
+    cap: 'The reticle is the only spatial input the skill policy receives. Instruction:',
+    instr: 'put red and yellow in the left zone, green and blue in the right zone',
+  },
+  zh: {
+    h1a: '基于',
+    h1b: '视觉提示',
+    // Phrases kept whole so CJK lines break between them, not mid-word.
+    h1c: ['电机技能的', '闭环 VLM 规划'],
+    sub: '以及面向双臂 SO-101 的情景工作记忆',
+    lede: '云端 VLM 负责记忆、规划，并逐个校验子目标，只把一个品红准星交给策略；剩下的动作由 20 Hz 的 ACT 技能完成。在同等规模端到端策略得分为零的 8 步双臂未见组合上，成功率达到 80%。',
+    code: '代码',
+    report: '报告',
+    arch: '系统架构',
+    results: '实验结果',
+    sceneLabel: 'LongSort L2-OOD 场景的前视相机画面，品红准星在各目标方块之间移动',
+    alt: '两台 SO-101 之间中区四个彩色方块的俯视前视相机画面',
+    chip: '示意',
+    cap: '准星是技能策略收到的唯一空间输入。指令：',
+    instr: '把红色和黄色放到左区，绿色和蓝色放到右区',
+  },
+}[lang];
+
+// Cube centres in the 640x480 front-camera frame of the LongSort L2-OOD initial scene.
+const targets = [
+  { x: 282, y: 292, prompt: 'left arm: pick the red cube' },
+  { x: 415, y: 302, prompt: 'left arm: pick the yellow cube' },
+  { x: 305, y: 190, prompt: 'right arm: pick the green cube' },
+  { x: 408, y: 188, prompt: 'right arm: pick the blue cube' },
+];
+---
+
+<section class="hero" id="top">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">{tr(meta.venue, lang)}</p>
+      <h1>
+        {T.h1a}<span class="accent-word">{T.h1b}</span>{
+          Array.isArray(T.h1c) ? T.h1c.map((p) => <span class="phrase">{p}</span>) : T.h1c
+        }
+      </h1>
+      <p class="hero-sub">{T.sub}</p>
+      <p class="hero-lede">{T.lede}</p>
+      <p class="authors">
+        {
+          meta.authors.map((a, i) => (
+            <>
+              {i > 0 && <span class="sep">·</span>}
+              <a href={a.url} target="_blank" rel="noreferrer">
+                {tr(a.name, lang)}
+              </a>
+            </>
+          ))
+        }
+        <span class="sep">·</span>
+        <span>{tr(meta.affiliation, lang)}</span>
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href={meta.repo} target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5.7 4.3 2 8l3.7 3.7 1-1L4 8l2.7-2.7-1-1Zm4.6 0-1 1L12 8l-2.7 2.7 1 1L14 8l-3.7-3.7Z"></path></svg>
+          {T.code}
+        </a>
+        <a class="btn" href={meta.report} target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" d="M4 1.8h5.2L12.2 5v9.2H4z M9 1.8V5h3.2 M6 8.3h4 M6 10.8h4"></path></svg>
+          {T.report}
+        </a>
+        <a class="btn" href="#architecture">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" d="M2 3h4v3H2zM10 3h4v3h-4zM6 11h4v3H6zM4 6v2.5h8V6M8 8.5V11"></path></svg>
+          {T.arch}
+        </a>
+        <a class="btn" href="#results">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"></path></svg>
+          {T.results}
+        </a>
+      </div>
+    </div>
+
+    <figure class="hero-scene" aria-label={T.sceneLabel}>
+      <div class="scene-frame">
+        <img
+          src={asset('media/hero_l2_scene.jpg')}
+          width="640"
+          height="480"
+          alt={T.alt}
+          fetchpriority="high"
+        />
+        <svg class="scene-overlay" viewBox="0 0 640 480" aria-hidden="true">
+          <g class="ret">
+            <circle class="ret-halo" r="30"></circle>
+            <circle class="ret-ring" r="17"></circle>
+            <path class="ret-cross" d="M0 -27V-9M0 9V27M-27 0H-9M9 0H27"></path>
+            <circle class="ret-dot" r="2.2"></circle>
+          </g>
+        </svg>
+        <div class="hud hud-tl mono"><span class="rec"></span>front cam · 640×480 · distorted</div>
+        <div class="hud hud-tr mono">LongSort L2-OOD · t = 0</div>
+        <div class="prompts mono">
+          <span class="prompt-k">PickSkill ←</span>
+          <span class="prompt-stack">
+            {targets.map((t, i) => <span class={`prompt p${i}`}>“{t.prompt}”</span>)}
+          </span>
+        </div>
+      </div>
+      <figcaption>
+        <span class="chip chip-accent">{T.chip}</span>
+        {T.cap} <em>{T.instr}</em>{lang === 'zh' ? '。' : '.'}
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<style define:vars={{
+  t0x: `${targets[0].x}px`, t0y: `${targets[0].y}px`,
+  t1x: `${targets[1].x}px`, t1y: `${targets[1].y}px`,
+  t2x: `${targets[2].x}px`, t2y: `${targets[2].y}px`,
+  t3x: `${targets[3].x}px`, t3y: `${targets[3].y}px`,
+}}>
+  .hero {
+    padding: 72px 0 104px;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 56px;
+    align-items: center;
+  }
+  .hero-copy {
+    display: grid;
+    gap: 20px;
+    justify-items: start;
+  }
+  h1 {
+    font-size: clamp(36px, 5.2vw, 62px);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    font-weight: 620;
+  }
+  .accent-word {
+    color: var(--accent);
+  }
+  .phrase,
+  :lang(zh) .accent-word {
+    display: inline-block;
+  }
+  .hero-sub {
+    margin-top: -8px;
+    font-size: clamp(19px, 2vw, 24px);
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    color: var(--ink-2);
+  }
+  .hero-lede {
+    font-size: 17px;
+    color: var(--ink-2);
+    max-width: 56ch;
+  }
+  .authors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 15px;
+  }
+  .authors a {
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .authors a:hover {
+    text-decoration: underline;
+  }
+  .sep {
+    color: var(--ink-3);
+  }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .hero-scene {
+    margin: 0;
+    display: grid;
+    gap: 14px;
+  }
+  .scene-frame {
+    position: relative;
+    border-radius: var(--r-xl);
+    overflow: hidden;
+    border: 1px solid var(--hairline-2);
+    background: #d9d9d6;
+    box-shadow: var(--shadow-pop);
+    aspect-ratio: 4 / 3;
+  }
+  .scene-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .scene-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ret {
+    transform: translate(var(--t0x), var(--t0y));
+    animation: ret-move 12s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  .ret-ring,
+  .ret-cross {
+    fill: none;
+    stroke: #ff00ff;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .ret-dot {
+    fill: #ff00ff;
+  }
+  .ret-halo {
+    fill: rgba(255, 0, 255, 0.14);
+    stroke: rgba(255, 0, 255, 0.45);
+    stroke-width: 1;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ret-lock 3s ease-out infinite;
+  }
+  @keyframes ret-move {
+    0%, 21% { transform: translate(var(--t0x), var(--t0y)); }
+    25%, 46% { transform: translate(var(--t1x), var(--t1y)); }
+    50%, 71% { transform: translate(var(--t2x), var(--t2y)); }
+    75%, 96% { transform: translate(var(--t3x), var(--t3y)); }
+    100% { transform: translate(var(--t0x), var(--t0y)); }
+  }
+  @keyframes ret-lock {
+    0%, 12% { transform: scale(1.7); opacity: 0; }
+    30% { transform: scale(1); opacity: 1; }
+    82% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0.9); opacity: 0; }
+  }
+
+  .hud {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    color: #f4f4f2;
+    background: rgba(16, 16, 18, 0.62);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .hud-tl {
+    top: 12px;
+    left: 12px;
+  }
+  .hud-tr {
+    top: 12px;
+    right: 12px;
+  }
+  .rec {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff4d6d;
+    animation: blink 1.6s steps(2, start) infinite;
+  }
+  @keyframes blink {
+    to { visibility: hidden; }
+  }
+  .prompts {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(16, 16, 18, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #f4f4f2;
+    font-size: 12.5px;
+  }
+  .prompt-k {
+    color: #ff7dba;
+    flex: none;
+  }
+  .prompt-stack {
+    position: relative;
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .prompt {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    animation: prompt 12s linear infinite;
+  }
+  .p1 { animation-delay: 3s; }
+  .p2 { animation-delay: 6s; }
+  .p3 { animation-delay: 9s; }
+  @keyframes prompt {
+    0% { opacity: 0; }
+    3%, 22% { opacity: 1; }
+    25%, 100% { opacity: 0; }
+  }
+  figcaption {
+    font-size: 13px;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+  figcaption .chip {
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ret { animation: none; }
+    .ret-halo { animation: none; opacity: 1; }
+    .prompt { animation: none; }
+    .p0 { opacity: 1; }
+  }
+
+  @media (max-width: 960px) {
+    .hero {
+      padding: 40px 0 72px;
+    }
+    .hero-grid {
+      grid-template-columns: 1fr;
+      gap: 40px;
+    }
+  }
+  @media (max-width: 480px) {
+    .hud-tr {
+      display: none;
+    }
+    .prompts {
+      font-size: 11.5px;
+    }
+  }
+</style>

@@ -1,0 +1,267 @@
+/* Interactive architecture diagram: chrome around the SVG. */
+
+.arch {
+  display: grid;
+  gap: 16px;
+}
+
+.arch-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.arch-toolbar .seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arch .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.arch .dot-normal {
+  background: var(--advance);
+}
+.arch .dot-retry {
+  background: var(--retry);
+}
+.arch .dot-replan {
+  background: var(--replan);
+}
+
+.btn-sm {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.arch-caption {
+  flex: 1 1 260px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.arch-canvas {
+  position: relative;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(circle at 1px 1px, var(--hairline) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--bg);
+  padding: 20px 16px 12px;
+  overflow: hidden;
+}
+
+.arch-wide {
+  width: 100%;
+  height: auto;
+}
+.arch-tall {
+  display: none;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  margin-inline: auto;
+}
+
+@media (max-width: 760px) {
+  .arch-wide {
+    display: none;
+  }
+  .arch-tall {
+    display: block;
+  }
+  .arch-canvas {
+    padding: 16px 8px 8px;
+  }
+}
+
+.arch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font: 12px/1.4 var(--font-mono);
+  color: var(--ink-2);
+}
+.arch-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg-box {
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--hairline-3);
+  background: var(--surface);
+}
+.lg-cloud {
+  border-color: var(--cloud-line);
+  background: color-mix(in srgb, var(--cloud) 12%, var(--surface));
+}
+.lg-hw {
+  background: var(--hw-bg);
+  border-color: var(--hw-bg);
+}
+.lg-line {
+  width: 18px;
+  height: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.lg-mem {
+  border-top-style: dotted;
+}
+.lg-advance {
+  border-top: 1.5px dashed var(--advance);
+}
+.lg-retry {
+  border-top: 1.5px dashed var(--retry);
+}
+.lg-replan {
+  border-top: 1.5px dashed var(--replan);
+}
+
+.arch-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .arch-panels {
+    grid-template-columns: 1fr;
+  }
+}
+
+.arch-detail,
+.arch-trace {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: 20px;
+  min-height: 248px;
+}
+
+.arch-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.arch-detail-head {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 10px;
+}
+.arch-detail h3 {
+  font-size: 22px;
+}
+.arch-file {
+  font-size: 12px;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.arch-file:hover {
+  color: var(--accent-ink);
+}
+.arch-what {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 62ch;
+}
+.arch-io {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+.arch-io div {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 8px;
+}
+.arch-io dt {
+  font-family: var(--font-mono);
+  color: var(--ink-3);
+}
+.arch-io dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+.arch-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.arch-hint {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.arch-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-sunk);
+}
+.arch-trace header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+.arch-trace-note {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.arch-trace ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 252px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.arch-trace li {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  padding-left: 12px;
+  border-left: 2px solid var(--hairline-2);
+  overflow-wrap: anywhere;
+}
+.arch-trace li.is-current {
+  color: var(--ink);
+  border-left-color: var(--accent);
+}
+.arch-trace li.tone-cloud {
+  border-left-color: var(--cloud-line);
+}
+.arch-trace li.tone-ok {
+  color: var(--advance);
+  border-left-color: var(--advance);
+}
+.arch-trace li.tone-warn {
+  color: var(--retry);
+  border-left-color: var(--retry);
+}
+.arch-trace li.tone-bad {
+  color: var(--replan);
+  border-left-color: var(--replan);
+}
+.arch-trace-empty {
+  font-family: var(--font-sans);
+  color: var(--ink-3) !important;
+}

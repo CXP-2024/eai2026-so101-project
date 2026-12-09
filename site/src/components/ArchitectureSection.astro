@@ -1,0 +1,33 @@
+---
+import ArchitectureDiagram from './arch/ArchitectureDiagram.tsx';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    eyebrow: 'System',
+    h2: 'Four stages, two places to run, one shared memory.',
+    lede: 'Columns are stages; bands show where each module runs. Five numbered VLM call sites live in the cloud so the on-board GPU only runs the 20 Hz skill policy. Hover a module for details, or play a trace to follow one subgoal, including the retry and re-plan loops.',
+  },
+  zh: {
+    eyebrow: '系统架构',
+    h2: '四个阶段、两处算力、一份共享记忆。',
+    lede: '横向的列是阶段，色带表示模块运行在哪里。五个编号的 VLM 调用点都在云端，板载 GPU 只需运行 20 Hz 的技能策略。悬停模块可查看说明，也可以播放流程，跟随一个子目标走完包括重试和重规划在内的整条回路。',
+  },
+}[lang];
+---
+
+<section class="section" id="architecture">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2}</h2>
+      <p class="lede">{T.lede}</p>
+    </div>
+    <ArchitectureDiagram client:visible lang={lang} />
+  </div>
+</section>

@@ -1,0 +1,26 @@
+{
+  "name": "eai2026-so101-site",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Project page for EmbodiedSkillAgent on SO-101 (Embodied AI 2026, Track 1)",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "export:svg": "astro build && node scripts/export-architecture-svg.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "4.4.2",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "astro": "5.18.2",
+    "motion": "12.43.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.2.3"
+  }
+}

@@ -1,0 +1,82 @@
+---
+import { limitations } from '../data/content';
+import { tr, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const T = { en: { eyebrow: 'Limitations', h2: 'What does not work yet.' }, zh: { eyebrow: '局限', h2: '目前还做不好的地方。' } }[lang];
+---
+
+<section class="section" id="limitations">
+  <div class="container lim">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2}</h2>
+    </div>
+    <ol class="list">
+      {
+        limitations.map((l, i) => (
+          <li data-reveal>
+            <span class="k mono">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{tr(l.title, lang)}</h3>
+            <p>{tr(l.body, lang)}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .lim {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 48px;
+  }
+  .lim .section-head {
+    margin-bottom: 0;
+    align-content: start;
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .list li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 220px) minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .k {
+    font-size: 12px;
+    color: var(--ink-3);
+    padding-top: 3px;
+  }
+  .list h3 {
+    font-size: 16px;
+    letter-spacing: -0.01em;
+  }
+  .list p {
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  @media (max-width: 960px) {
+    .lim {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 640px) {
+    .list li {
+      grid-template-columns: 32px minmax(0, 1fr);
+    }
+    .list p {
+      grid-column: 2;
+    }
+  }
+</style>

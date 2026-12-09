@@ -1,0 +1,199 @@
+---
+import { realRobot, maePct } from '../../data/results';
+import { tr, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    clean: 'clean',
+    perturbed: 'perturbed',
+    noaug: 'no augmentation',
+    aug: '5 label-preserving augmentations (ours)',
+    note: 'Labels show the change from clean to perturbed inputs.',
+    aria: (task: string, a: string, b: string, c: string, d: string) =>
+      `${task}: without augmentation, error rises from ${a}% to ${b}% under perturbation; with augmentation it goes from ${c}% to ${d}%.`,
+  },
+  zh: {
+    clean: '干净输入',
+    perturbed: '扰动输入',
+    noaug: '无数据增强',
+    aug: '5 类保标签增强（本文）',
+    note: '右侧标注为从干净输入到扰动输入的误差变化。',
+    aria: (task: string, a: string, b: string, c: string, d: string) =>
+      `${task}：无增强时误差在扰动下从 ${a}% 升到 ${b}%；有增强时从 ${c}% 变为 ${d}%。`,
+  },
+}[lang];
+
+// Slope chart: hold-out action error on clean vs perturbed (lighting, shadow, pose) inputs.
+const W = 300;
+const H = 240;
+const pad = { l: 44, r: 64, t: 20, b: 34 };
+const lo = 1.5;
+const hi = 2.8;
+const x0 = pad.l + 14;
+const x1 = W - pad.r;
+const sy = (mae: number) => pad.t + ((hi - maePct(mae)) / (hi - lo)) * (H - pad.t - pad.b);
+const syPct = (v: number) => pad.t + ((hi - v) / (hi - lo)) * (H - pad.t - pad.b);
+const panels = realRobot.filter((r) => r.noaug && r.aug.perturbed !== undefined);
+const delta = (a: number, b: number) => `${b >= a ? '+' : '−'}${Math.abs(((b - a) / a) * 100).toFixed(1)}%`;
+---
+
+<div class="real">
+  {
+    panels.map((p) => (
+      <figure class="panel">
+        <figcaption>
+          <strong>{p.task}</strong>
+          <span class="mono">{tr(p.setup, lang)}</span>
+        </figcaption>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={T.aria(
+            p.task,
+            maePct(p.noaug!.clean).toFixed(2),
+            maePct(p.noaug!.perturbed).toFixed(2),
+            maePct(p.aug.clean).toFixed(2),
+            maePct(p.aug.perturbed!).toFixed(2),
+          )}
+        >
+          {[1.5, 2.0, 2.5].map((v) => (
+            <g class="gy">
+              <line x1={pad.l} x2={W - pad.r + 8} y1={syPct(v)} y2={syPct(v)} />
+              <text x={pad.l - 8} y={syPct(v) + 3.5} text-anchor="end">
+                {v.toFixed(1)}%
+              </text>
+            </g>
+          ))}
+          <g class="gx">
+            <line x1={x0} x2={x0} y1={pad.t - 6} y2={H - pad.b} />
+            <line x1={x1} x2={x1} y1={pad.t - 6} y2={H - pad.b} />
+            <text x={x0} y={H - 12} text-anchor="middle">{T.clean}</text>
+            <text x={x1} y={H - 12} text-anchor="middle">{T.perturbed}</text>
+          </g>
+          {[
+            { k: 'noaug', v: p.noaug!, cls: 's-base' },
+            { k: 'aug', v: { clean: p.aug.clean, perturbed: p.aug.perturbed! }, cls: 's-ours' },
+          ].map((s) => (
+            <g class={s.cls}>
+              <line x1={x0} x2={x1} y1={sy(s.v.clean)} y2={sy(s.v.perturbed)} />
+              <circle cx={x0} cy={sy(s.v.clean)} r="4" />
+              <circle cx={x1} cy={sy(s.v.perturbed)} r="4" />
+              <text class="end" x={x1 + 9} y={sy(s.v.perturbed) + 4}>
+                {delta(s.v.clean, s.v.perturbed)}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </figure>
+    ))
+  }
+  <p class="legend">
+    <span class="key"><span class="sw sw-base"></span> {T.noaug}</span>
+    <span class="key"><span class="sw sw-ours"></span> {T.aug}</span>
+    <span class="note">{T.note}</span>
+  </p>
+</div>
+
+<style>
+  .real {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .panel {
+    margin: 0;
+    display: grid;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+  }
+  figcaption strong {
+    font-size: 15px;
+  }
+  figcaption .mono {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    font-family: var(--font-mono);
+  }
+  text {
+    font-size: 10.5px;
+    fill: var(--ink-3);
+  }
+  .gy line {
+    stroke: var(--hairline);
+  }
+  .gx line {
+    stroke: var(--hairline-2);
+  }
+  .s-base line {
+    stroke: var(--base-bar-2);
+    stroke-width: 2;
+  }
+  .s-base circle {
+    fill: var(--base-bar-2);
+  }
+  .s-base .end {
+    fill: var(--ink-2);
+  }
+  .s-ours line {
+    stroke: var(--accent);
+    stroke-width: 2.4;
+  }
+  .s-ours circle {
+    fill: var(--accent);
+  }
+  .s-ours .end {
+    fill: var(--accent-ink);
+    font-weight: 600;
+  }
+  .legend {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .sw {
+    width: 16px;
+    height: 0;
+    border-top: 2.4px solid;
+    margin-left: 8px;
+  }
+  .sw:first-child {
+    margin-left: 0;
+  }
+  .sw-base {
+    border-color: var(--base-bar-2);
+  }
+  .sw-ours {
+    border-color: var(--accent);
+  }
+  .note {
+    flex-basis: 100%;
+    color: var(--ink-3);
+  }
+  @media (max-width: 520px) {
+    .real {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

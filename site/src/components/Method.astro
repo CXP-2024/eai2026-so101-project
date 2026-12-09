@@ -1,0 +1,362 @@
+---
+import EventTimeline from './EventTimeline.astro';
+import { asset } from '../lib/paths';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const stepsEn = [
+  {
+    k: '01',
+    title: 'Memory initialisation',
+    file: 'vlm/memory.py',
+    body: 'Before acting, the agent watches. Motion keyframes and one VLM call capture rules that will vanish, the order of highlights and every object’s starting position. When identical cups swap, a tracker follows them through occlusion.',
+    points: [
+      'ROI motion energy on a 7×10 patch grid commits one keyframe per event',
+      'One VLM call returns cue bindings, order and t = 0 coordinates',
+      'Three-frame differencing, constant-velocity prediction, Hungarian 1-to-1 matching',
+    ],
+    fig: { src: 'figures/vp_sample_stage1_memory_mot.jpg', w: 990, h: 818, cap: '(a) M1 cue-pad keyframe · (b) M5 beacon keyframe · (c) M2 three-frame difference · (d) occlusion-aware tracks' },
+  },
+  {
+    k: '02',
+    title: 'Plan and ground',
+    file: 'vlm/planner.py · vlm/skill_agent.py',
+    body: 'The planner emits structured subgoals. Each target is then grounded coarse-to-fine: a 1.8× zone crop for the VLM, then a local polish that brings the point within 2–3 px, fast enough to redo on every retry.',
+    points: [
+      'JSON SubgoalStep(arm, skill, object, zone, slot) at temperature 0',
+      'Zone crop + 0–1000 grid, then ±72 px HSV centroid in 0.3 ms',
+      'Reach-aware repair inserts bimanual hand-offs and missing picks',
+    ],
+    fig: { src: 'figures/vp_sample_stage2_grounding_refine.jpg', w: 990, h: 818, cap: '(a) planner input with zone banners · (b) 1.8× zone crop · (c) ±72 px HSV polish · (d) 2.5× cup-handle zoom' },
+  },
+  {
+    k: '03',
+    title: 'Visual-prompted motor skills',
+    file: 'skills/motor_skills.py · policies/lang_act.py',
+    body: 'The target becomes a magenta reticle on the front image. Pick and Place experts read it together with both wrist views, joint state and a 408-d language code, and emit 32-step chunks of 12-DoF joint targets at 20 Hz.',
+    points: [
+      'ResNet-18 views + FiLM-conditioned language (384-d BGE + 24-d slot code)',
+      'Transformer CVAE ACT, d_model 384, chunk 32, re-plan every 32 steps',
+      'Trained on 1,220 pick and 880 place episodes with ±5 px reticle jitter',
+    ],
+    fig: { src: 'figures/vp_sample_stage3_reticle_and_verify.jpg', w: 1300, h: 369, cap: '(a) reticle on the distorted front view · (b) active wrist view · (c) M3 recalled t = 0 position' },
+  },
+  {
+    k: '04',
+    title: 'Verify and recover',
+    file: 'vlm/monitor.py · vlm/verifier.py',
+    body: 'Gripper edges decide when to look. The verifier sees two front frames, the active wrist view and a gripper summary, and the monitor acts on its verdict in strict priority order.',
+    points: [
+      'advance: log the step to memory, ground the next subgoal',
+      'retry (≤ 2): re-ground from the current pose and re-run the skill',
+      're-plan: retract, clear stale coordinates, call the planner on the current scene',
+    ],
+    fig: null,
+  },
+];
+
+const stepsZh = [
+  {
+    k: '01',
+    title: '记忆初始化',
+    file: 'vlm/memory.py',
+    body: '动手之前先观察。运动关键帧加一次 VLM 调用，记下之后会消失的规则、高亮的先后顺序以及每个物体的起始位置；外观相同的杯子换位时，追踪器会跟着它们穿过遮挡。',
+    points: [
+      '在 7×10 网格上计算 ROI 运动能量，每个事件提交一张关键帧',
+      '一次 VLM 调用返回线索映射、顺序和 t = 0 坐标',
+      '三帧差分 + 恒速预测 + 匈牙利 1 对 1 匹配',
+    ],
+    cap: '(a) M1 色垫关键帧 · (b) M5 信标关键帧 · (c) M2 三帧差分前景 · (d) 抗遮挡追踪轨迹',
+  },
+  {
+    k: '02',
+    title: 'VLM 规划与定位',
+    file: 'vlm/planner.py · vlm/skill_agent.py',
+    body: '规划器输出结构化子目标，每个目标再由粗到精地定位：先用 1.8× 区域裁剪交给 VLM，再做局部精修把误差收敛到 2–3 px，速度足够在每次重试时重新执行。',
+    points: [
+      'temperature 0 下输出 JSON SubgoalStep(arm, skill, object, zone, slot)',
+      '区域裁剪 + 0–1000 网格，随后 ±72 px HSV 质心精修，耗时 0.3 ms',
+      '按可达范围修正序列：自动插入双臂接力和缺失的 pick',
+    ],
+    cap: '(a) 带区域标签的规划输入 · (b) 1.8× 区域裁剪 · (c) ±72 px HSV 精修 · (d) 2.5× 杯把手放大',
+  },
+  {
+    k: '03',
+    title: '视觉提示电机技能',
+    file: 'skills/motor_skills.py · policies/lang_act.py',
+    body: '目标被画成前视图上的品红准星。Pick 和 Place 两个专家同时读取它、双腕部视图、关节状态和 408 维语言编码，以 20 Hz 输出 32 步的 12 自由度目标关节角。',
+    points: [
+      'ResNet-18 视觉特征 + FiLM 注入的语言（384 维 BGE + 24 维语义槽）',
+      'Transformer CVAE ACT，d_model 384，chunk 32，每 32 步重新推理',
+      '在 1,220 条抓取和 880 条放置轨迹上训练，准星加 ±5 px 抖动',
+    ],
+    cap: '(a) 畸变前视图上的准星 · (b) 活跃臂腕部视图 · (c) M3 回忆出的 t = 0 位置',
+  },
+  {
+    k: '04',
+    title: '闭环监控与恢复',
+    file: 'vlm/monitor.py · vlm/verifier.py',
+    body: '由夹爪边沿决定什么时候看。校验器读取两帧前视图、活跃臂腕部图和夹爪摘要，监控器按严格优先级执行它的判定。',
+    points: [
+      '推进：把该步写入记忆，定位下一个子目标',
+      '重试（≤ 2 次）：从当前姿态重新定位，再次执行技能',
+      '重规划：回零、清空过期坐标，按当前画面调用规划器',
+    ],
+    cap: '',
+  },
+];
+
+const steps =
+  lang === 'zh'
+    ? stepsEn.map((s, i) => ({
+        ...s,
+        ...stepsZh[i],
+        fig: s.fig ? { ...s.fig, cap: stepsZh[i].cap } : null,
+      }))
+    : stepsEn;
+
+const T = {
+  en: {
+    eyebrow: 'Method',
+    h2: 'What each stage actually sees.',
+    lede: 'Real intermediate images from the pipeline, not renderings. Scroll through the four stages.',
+    plotCap: 'Illustrative gripper trace: two verifications instead of eight polls.',
+  },
+  zh: {
+    eyebrow: '方法',
+    h2: '每个阶段实际看到的画面。',
+    lede: '以下都是流水线中真实的中间图像，而非效果图。向下滚动浏览四个阶段。',
+    plotCap: '夹爪角度示意：只需两次校验，而不是八次轮询。',
+  },
+}[lang];
+---
+
+<section class="section" id="method">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h2 class="h2">{T.h2}</h2>
+      <p class="lede">{T.lede}</p>
+    </div>
+
+    <div class="method" data-method>
+      <ol class="steps">
+        {
+          steps.map((s, i) => (
+            <li class="step" data-step={i}>
+              <span class="step-k mono">{s.k}</span>
+              <h3>{s.title}</h3>
+              <span class="step-file mono">{s.file}</span>
+              <p>{s.body}</p>
+              <ul>
+                {s.points.map((p) => (
+                  <li>{p}</li>
+                ))}
+              </ul>
+              <div class="inline-fig">
+                {s.fig ? (
+                  <figure>
+                    <img src={asset(s.fig.src)} width={s.fig.w} height={s.fig.h} loading="lazy" alt={s.fig.cap} />
+                    <figcaption>{s.fig.cap}</figcaption>
+                  </figure>
+                ) : (
+                  <figure class="fig-plot">
+                    <EventTimeline lang={lang} />
+                    <figcaption>{T.plotCap}</figcaption>
+                  </figure>
+                )}
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="figs" aria-hidden="true">
+        <div class="figs-sticky">
+          {
+            steps.map((s, i) => (
+              <div class={`fig ${i === 0 ? 'is-active' : ''}`} data-fig={i}>
+                {s.fig ? (
+                  <figure>
+                    <img src={asset(s.fig.src)} width={s.fig.w} height={s.fig.h} loading="lazy" alt="" />
+                    <figcaption>{s.fig.cap}</figcaption>
+                  </figure>
+                ) : (
+                  <figure class="fig-plot">
+                    <EventTimeline lang={lang} />
+                    <figcaption>{T.plotCap}</figcaption>
+                  </figure>
+                )}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-method]');
+  if (root && 'IntersectionObserver' in window) {
+    const figs = root.querySelectorAll<HTMLElement>('[data-fig]');
+    const steps = root.querySelectorAll<HTMLElement>('[data-step]');
+    const setActive = (i: number) => {
+      figs.forEach((f) => f.classList.toggle('is-active', f.dataset.fig === String(i)));
+      steps.forEach((s) => s.classList.toggle('is-active', s.dataset.step === String(i)));
+    };
+    setActive(0);
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (en.isIntersecting) setActive(Number((en.target as HTMLElement).dataset.step));
+        }
+      },
+      { rootMargin: '-45% 0px -45% 0px' },
+    );
+    steps.forEach((s) => io.observe(s));
+  }
+</script>
+
+<style>
+  .method {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 64px;
+  }
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .step {
+    display: grid;
+    gap: 10px;
+    padding: 40px 0 40px 24px;
+    min-height: 68vh;
+    align-content: center;
+    border-left: 1px solid var(--hairline-2);
+    position: relative;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .step::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 50%;
+    height: 0;
+    width: 2px;
+    background: var(--accent);
+    transform: translateY(-50%);
+    transition: height 400ms var(--ease);
+  }
+  :global(.js) .step:not(.is-active) {
+    opacity: 0.38;
+  }
+  .step.is-active::before {
+    height: 64%;
+  }
+  .step-k {
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .step h3 {
+    font-size: 26px;
+  }
+  .step-file {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .step p {
+    color: var(--ink-2);
+    margin-top: 6px;
+  }
+  .step ul {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .step ul li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 14.5px;
+    color: var(--ink-2);
+  }
+  .step ul li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 8px;
+    height: 1px;
+    background: var(--ink-3);
+  }
+  .figs-sticky {
+    position: sticky;
+    top: 96px;
+    display: grid;
+  }
+  .fig {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+    transition:
+      opacity 420ms var(--ease),
+      transform 420ms var(--ease);
+    pointer-events: none;
+  }
+  .fig.is-active {
+    opacity: 1;
+    transform: none;
+  }
+  figure {
+    margin: 0;
+    display: grid;
+    gap: 12px;
+  }
+  figure img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--hairline);
+    background: #111;
+  }
+  .fig-plot {
+    padding: 20px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  figcaption {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .inline-fig {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .method {
+      grid-template-columns: 1fr;
+    }
+    .figs {
+      display: none;
+    }
+    .step {
+      min-height: 0;
+      padding: 28px 0 28px 18px;
+    }
+    :global(.js) .step:not(.is-active) {
+      opacity: 1;
+    }
+    .inline-fig {
+      display: block;
+      margin-top: 16px;
+    }
+  }
+</style>

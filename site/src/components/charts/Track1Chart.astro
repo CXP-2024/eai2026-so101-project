@@ -1,0 +1,297 @@
+---
+import { track1, pct } from '../../data/results';
+import type { Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const T = {
+  en: {
+    aria: 'Track 1 closed-loop success, latency and memory',
+    task: 'Task',
+    success: 'Success rate',
+    latency: 'Latency / step',
+    vram: 'Peak VRAM',
+    arms: { 'single arm': 'single arm', 'dual arm': 'dual arm' } as Record<string, string>,
+    oursLeg: 'ACT (ours), 50 held-out seeds',
+    smolLeg: 'SmolVLA 450M fine-tune, 15 seeds',
+    guideLeg: 'course full-credit bar (50%)',
+    mLatency: 'latency',
+    mVram: 'peak vram',
+  },
+  zh: {
+    aria: 'Track 1 闭环成功率、延迟与显存',
+    task: '任务',
+    success: '成功率',
+    latency: '单步延迟',
+    vram: '峰值显存',
+    arms: { 'single arm': '单臂', 'dual arm': '双臂' } as Record<string, string>,
+    oursLeg: 'ACT（本文），50 个留出 seed',
+    smolLeg: 'SmolVLA 450M 微调，15 个 seed',
+    guideLeg: '课程满分线（50%）',
+    mLatency: '延迟',
+    mVram: '峰值显存',
+  },
+}[lang];
+
+const fmtMs = (v: number) => (v < 1 ? v.toFixed(2) : v.toFixed(1));
+const fmtMB = (v: number) => (v >= 1000 ? `${(v / 1024).toFixed(2)} GB` : `${Math.round(v)} MB`);
+---
+
+<div class="t1" role="table" aria-label={T.aria} style={`--m-lat:'${T.mLatency}'; --m-vram:'${T.mVram}'`}>
+  <div class="t1-head" role="row">
+    <span role="columnheader">{T.task}</span>
+    <span role="columnheader" class="axis">
+      <span>{T.success}</span>
+      <span class="ticks num" aria-hidden="true"><i style="left:0%">0</i><i style="left:50%">50</i><i style="left:100%">100%</i></span>
+    </span>
+    <span role="columnheader" class="r">{T.latency}</span>
+    <span role="columnheader" class="r">{T.vram}</span>
+  </div>
+  {
+    track1.map((r) => (
+      <div class="t1-row" role="row">
+        <span class="task" role="cell">
+          <strong>{r.task}</strong>
+          <span class="mono">{T.arms[r.arms]}</span>
+        </span>
+        <span class="bars" role="cell">
+          <span class="guide" aria-hidden="true" />
+          {[
+            { k: 'ours', label: r.ours.label, succ: r.ours.succ, cls: 'b-ours' },
+            { k: 'smol', label: 'SmolVLA', succ: r.smolvla.succ, cls: 'b-base' },
+          ].map((b) => (
+            <span class={`bar ${b.cls}`}>
+              <span class="fill" style={`--w:${pct(b.succ)}%`} />
+              <span class="lab num">
+                <b>{pct(b.succ).toFixed(0)}%</b> {b.label} · {b.succ.k}/{b.succ.n}
+              </span>
+            </span>
+          ))}
+        </span>
+        <span class="stat r num" role="cell">
+          <span class="v-ours">{fmtMs(r.ours.latencyMs)} ms</span>
+          <span class="v-base">{fmtMs(r.smolvla.latencyMs)} ms</span>
+        </span>
+        <span class="stat r num" role="cell">
+          <span class="v-ours">{fmtMB(r.ours.vramMB)}</span>
+          <span class="v-base">{fmtMB(r.smolvla.vramMB)}</span>
+        </span>
+      </div>
+    ))
+  }
+  <p class="t1-foot">
+    <span class="key"><span class="sw sw-ours"></span> {T.oursLeg}</span>
+    <span class="key"><span class="sw sw-base"></span> {T.smolLeg}</span>
+    <span class="key"><span class="sw sw-guide"></span> {T.guideLeg}</span>
+  </p>
+</div>
+
+<style>
+  .t1 {
+    display: grid;
+    border-top: 1px solid var(--hairline);
+  }
+  .t1-head,
+  .t1-row {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) 120px 120px;
+    gap: 24px;
+    align-items: center;
+  }
+  .t1-head {
+    padding: 14px 0 18px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .axis {
+    display: grid;
+    gap: 8px;
+  }
+  .ticks {
+    position: relative;
+    height: 12px;
+    letter-spacing: 0;
+  }
+  .ticks i {
+    position: absolute;
+    font-style: normal;
+    transform: translateX(-50%);
+  }
+  .ticks i:first-child {
+    transform: none;
+  }
+  .ticks i:last-child {
+    transform: translateX(-100%);
+  }
+  .r {
+    text-align: right;
+  }
+  .t1-row {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .task {
+    display: grid;
+    gap: 2px;
+  }
+  .task strong {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .task .mono {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .bars {
+    position: relative;
+    display: grid;
+    gap: 8px;
+  }
+  .guide {
+    position: absolute;
+    left: 50%;
+    top: -6px;
+    bottom: -6px;
+    border-left: 1px dashed var(--hairline-3);
+  }
+  .bar {
+    position: relative;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--w);
+    border-radius: 6px;
+    transform-origin: left;
+  }
+  .b-ours .fill {
+    background: var(--accent);
+  }
+  .b-base .fill {
+    background: var(--base-bar);
+  }
+  .lab {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12.5px;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .b-ours .lab {
+    color: var(--bg);
+  }
+  .lab b {
+    font-weight: 650;
+  }
+  .stat {
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .stat span {
+    line-height: 26px;
+  }
+  .v-ours {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .v-base {
+    color: var(--ink-3);
+  }
+  .t1-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding-top: 16px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .sw {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-left: 8px;
+  }
+  .sw:first-child {
+    margin-left: 0;
+  }
+  .sw-ours {
+    background: var(--accent);
+  }
+  .sw-base {
+    background: var(--base-bar);
+  }
+  .sw-guide {
+    width: 0;
+    height: 14px;
+    border-radius: 0;
+    border-left: 1px dashed var(--ink-3);
+  }
+  :global(.js-reveal) [data-reveal] .fill {
+    transform: scaleX(0);
+    transition: transform 900ms var(--ease) 150ms;
+  }
+  :global(.js-reveal) [data-reveal].is-in .fill {
+    transform: scaleX(1);
+  }
+  @media (max-width: 760px) {
+    .t1-head {
+      display: none;
+    }
+    .t1-row {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas: 'task task' 'bars bars' 'lat vram';
+      gap: 12px;
+    }
+    .task {
+      grid-area: task;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .bars {
+      grid-area: bars;
+    }
+    .stat {
+      text-align: left;
+      gap: 0;
+      font-size: 13px;
+    }
+    .t1-row .stat:nth-child(3) {
+      grid-area: lat;
+    }
+    .t1-row .stat:nth-child(4) {
+      grid-area: vram;
+    }
+    .stat span {
+      line-height: 1.6;
+    }
+    .stat::before {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      color: var(--ink-3);
+      text-transform: uppercase;
+    }
+    .t1-row .stat:nth-child(3)::before {
+      content: var(--m-lat);
+    }
+    .t1-row .stat:nth-child(4)::before {
+      content: var(--m-vram);
+    }
+  }
+</style>
