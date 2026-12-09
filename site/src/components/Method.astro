@@ -223,7 +223,13 @@ const T = {
 </script>
 
 <style>
+  /* Scrollytelling layout. Each step on the left is one "stage" tall with its text centred;
+     the figure column holds a sticky stage of the same height, centred in the viewport below
+     the nav, with every figure centred inside it. A step's text and its figure therefore share
+     one horizontal axis whatever the figure's height (2×2 grid, thin strip or chart). */
   .method {
+    --nav-h: 60px;
+    --stage-h: clamp(440px, 72vh, 720px);
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 64px;
@@ -237,7 +243,7 @@ const T = {
     display: grid;
     gap: 10px;
     padding: 40px 0 40px 24px;
-    min-height: 68vh;
+    min-height: var(--stage-h);
     align-content: center;
     border-left: 1px solid var(--hairline-2);
     position: relative;
@@ -299,11 +305,13 @@ const T = {
   }
   .figs-sticky {
     position: sticky;
-    top: 96px;
+    top: max(calc(var(--nav-h) + 16px), calc((100vh + var(--nav-h) - var(--stage-h)) / 2));
+    height: var(--stage-h);
     display: grid;
   }
   .fig {
     grid-area: 1 / 1;
+    align-self: center;
     opacity: 0;
     transform: translateY(8px) scale(0.99);
     transition:
@@ -326,6 +334,23 @@ const T = {
     border-radius: var(--r-lg);
     border: 1px solid var(--hairline);
     background: #111;
+  }
+  /* On short viewports, shrink tall figures so figure + caption still fit the stage. The figure
+     takes the image's width (the caption is sized out of that calculation), so the caption stays
+     flush with the image when it is narrower than the column. */
+  .figs figure:not(.fig-plot) {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  .figs figure:not(.fig-plot) figcaption {
+    width: 0;
+    min-width: 100%;
+  }
+  .figs figure img {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(var(--stage-h) - 72px);
   }
   .fig-plot {
     padding: 20px;
