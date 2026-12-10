@@ -14,6 +14,14 @@ import torch
 DEFAULT_REAL_TEXT_EMBEDS = Path(__file__).resolve().with_name("real_task_text_embeds.npz")
 
 
+def _arm_delta_mask(dim: int) -> np.ndarray:
+    mask = np.ones(dim, dtype=bool)
+    mask[5] = False
+    if dim == 12:
+        mask[11] = False
+    return mask
+
+
 @dataclass
 class DeployPolicyConfig:
     policy_type: Literal["single_arm", "dual_arm"] = "single_arm"
@@ -21,7 +29,7 @@ class DeployPolicyConfig:
     checkpoint_path: str = ""
     pick_checkpoint_path: str = ""
     place_checkpoint_path: str = ""
-    real_checkpoints: dict[str, str] = field(default_factory=dict)
+    real_checkpoints: dict[str, str | list[str]] = field(default_factory=dict)
     text_embeds_path: str = ""
     action_horizon: int = 16
     replan_every: int = 8
@@ -33,26 +41,24 @@ class DeployPolicyConfig:
 
 
 class RealACTPolicyRunner:
-    """Native 30 Hz real-robot runner for `train_real_act.py` checkpoints (6-DoF or 12-DoF).
+    """Native 30 Hz real-robot runner supporting v1 (`LangACT`) and v2 (`ACT`, delta actions, seed ensembles).
 
     Accepts either nested `{"images": {...}, "state": {...}, "prompt": ...}` or flat LeRobot keys
     `{"observation.images.front": ..., "observation.state": ..., "task": ...}`. When `real_checkpoints`
-    maps task names (`lift`/`stack`/`sort`) to checkpoints, automatically routes by prompt.
-
-    Uses precomputed offline 408-d text embeddings (`real_task_text_embeds.npz`) whenever available so
-    real-robot deployment needs zero internet access and zero HuggingFace/transformers runtime overhead,
-    while preserving exact canonical training prompt alignment (e.g. `lift` -> `"lift up the red cube"`).
+    maps task names (`lift`/`stack`/`sort`) to a checkpoint path (or list of paths for seed ensembling),
+    automatically routes by prompt.
     """
 
     def __init__(
         self,
         checkpoint_path: str = "",
-        real_checkpoints: dict[str, str] | None = None,
+        real_checkpoints: dict[str, str | list[str]] | None = None,
         device: str = "cuda",
         temporal_ensemble: bool = False,
         ensemble_m: float = 0.05,
         text_embeds_path: str | Path | None = None,
     ) -> None:
+        from eai_so101.policies.act import ACTConfig, ACTPolicy
         from eai_so101.policies.lang_act import LangACTConfig, LangACTPolicy
 
         self.device = torch.device(device if torch.cuda.is_available() else "cpu")
@@ -65,9 +71,11 @@ class RealACTPolicyRunner:
         self.ensemble_m = float(ensemble_m)
         self._te_step: int = 0
         self._te_history: list[tuple[int, np.ndarray]] = []
-        self._ckpt_map: dict[str, str] = dict(real_checkpoints or {})
+        self._ckpt_map: dict[str, list[str]] = {}
+        for k, v in (real_checkpoints or {}).items():
+            self._ckpt_map[k] = [v] if isinstance(v, (str, Path)) else [str(p) for p in v]
         if checkpoint_path and "default" not in self._ckpt_map:
-            self._ckpt_map["default"] = checkpoint_path
+            self._ckpt_map["default"] = [checkpoint_path]
         if not self._ckpt_map:
             raise ValueError("RealACTPolicyRunner requires `checkpoint_path` or `real_checkpoints`")
 
@@ -81,19 +89,31 @@ class RealACTPolicyRunner:
                         vec = np.asarray(data[k], dtype=np.float32).reshape(1, -1)
                         self._precomputed_embeds[k] = torch.from_numpy(vec).to(self.device)
 
-        self._models: dict[str, tuple[LangACTPolicy, dict[str, np.ndarray], LangACTConfig]] = {}
+        # Each entry: list of (arch, action_mode, model, stats, cfg)
+        self._models: dict[str, list[tuple[str, str, Any, dict[str, np.ndarray], Any]]] = {}
         self._model_task_names: dict[str, str] = {}
         self._text_enc: Any = None
-        for key, path in self._ckpt_map.items():
-            ckpt = torch.load(Path(path), map_location=self.device, weights_only=False)
-            cfg = LangACTConfig(**ckpt["config"])
-            cfg.pretrained_backbone = False  # Never attempt ResNet-18 download at inference time
-            model = LangACTPolicy(cfg).to(self.device)
-            model.load_state_dict(ckpt["model"], strict=True)
-            model.eval()
-            stats = {k: np.asarray(v, dtype=np.float32) for k, v in ckpt["stats"].items()}
-            self._models[key] = (model, stats, cfg)
-            inferred_task = str(ckpt.get("task", key)).lower()
+        for key, paths in self._ckpt_map.items():
+            members = []
+            inferred_task = key.lower()
+            for path in paths:
+                ckpt = torch.load(Path(path), map_location=self.device, weights_only=False)
+                arch = str(ckpt.get("arch", "lang_act"))
+                action_mode = str(ckpt.get("action_mode", "abs"))
+                if arch == "act":
+                    cfg: Any = ACTConfig(**ckpt["config"])
+                    cfg.pretrained_backbone = False
+                    model: Any = ACTPolicy(cfg).to(self.device)
+                else:
+                    cfg = LangACTConfig(**ckpt["config"])
+                    cfg.pretrained_backbone = False
+                    model = LangACTPolicy(cfg).to(self.device)
+                model.load_state_dict(ckpt["model"], strict=True)
+                model.eval()
+                stats = {k: np.asarray(v, dtype=np.float32) for k, v in ckpt["stats"].items()}
+                members.append((arch, action_mode, model, stats, cfg))
+                inferred_task = str(ckpt.get("task", inferred_task)).lower()
+            self._models[key] = members
             self._model_task_names[key] = inferred_task
 
     def reset(self, **kwargs: Any) -> None:
@@ -125,12 +145,16 @@ class RealACTPolicyRunner:
     @torch.no_grad()
     def warmup(self) -> None:
         """Run one dummy forward pass per loaded model to eliminate first-tick cuDNN latency."""
-        for key, (model, _, cfg) in self._models.items():
-            imgs_t = torch.zeros((1, cfg.num_cams, 3, cfg.img_h, cfg.img_w), dtype=torch.float32, device=self.device)
-            s_t = torch.zeros((1, cfg.state_dim), dtype=torch.float32, device=self.device)
-            t_emb = self._get_text_embed(key, key, cfg)
-            with torch.amp.autocast("cuda", dtype=self._amp_dtype, enabled=self.device.type == "cuda"):
-                model(imgs_t, s_t, t_emb)
+        for key, members in self._models.items():
+            for arch, _, model, _, cfg in members:
+                imgs_t = torch.zeros((1, cfg.num_cams, 3, cfg.img_h, cfg.img_w), dtype=torch.float32, device=self.device)
+                s_t = torch.zeros((1, cfg.state_dim), dtype=torch.float32, device=self.device)
+                with torch.amp.autocast("cuda", dtype=self._amp_dtype, enabled=self.device.type == "cuda"):
+                    if arch == "act":
+                        model(imgs_t, s_t)
+                    else:
+                        t_emb = self._get_text_embed(key, key, cfg)
+                        model(imgs_t, s_t, t_emb)
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
 
@@ -185,17 +209,40 @@ class RealACTPolicyRunner:
     def get_action(self, observation: dict[str, Any], horizon: int = 16) -> np.ndarray:
         prompt_hint = str(observation.get("prompt") or observation.get("task") or "")
         key = self._select_key(prompt_hint)
-        model, stats, cfg = self._models[key]
-        imgs, state, prompt = self._extract_obs(observation, cfg)
+        members = self._models[key]
 
-        imgs_t = torch.from_numpy(np.transpose(imgs, (0, 3, 1, 2)).astype(np.float32) / 255.0).unsqueeze(0).to(self.device)
-        s_norm = (state - stats["state_mean"]) / stats["state_std"]
-        s_t = torch.from_numpy(s_norm.astype(np.float32)).unsqueeze(0).to(self.device)
-        t_emb = self._get_text_embed(key, prompt, cfg)
+        preds: list[np.ndarray] = []
+        cached_inputs: dict[tuple[int, int, int, int], tuple[torch.Tensor, np.ndarray, str]] = {}
+        for arch, action_mode, model, stats, cfg in members:
+            sig = (int(cfg.img_h), int(cfg.img_w), int(cfg.num_cams), int(cfg.state_dim))
+            if sig not in cached_inputs:
+                imgs, state, prompt = self._extract_obs(observation, cfg)
+                imgs_t = (
+                    torch.from_numpy(np.transpose(imgs, (0, 3, 1, 2)).astype(np.float32) / 255.0)
+                    .unsqueeze(0)
+                    .to(self.device)
+                )
+                cached_inputs[sig] = (imgs_t, state, prompt)
+            imgs_t, state, prompt = cached_inputs[sig]
 
-        with torch.amp.autocast("cuda", dtype=self._amp_dtype, enabled=self.device.type == "cuda"):
-            pred_norm, _, _ = model(imgs_t, s_t, t_emb)
-        pred = pred_norm[0].float().cpu().numpy() * stats["action_std"][None, :] + stats["action_mean"][None, :]
+            s_norm = (state - stats["state_mean"]) / stats["state_std"]
+            s_t = torch.from_numpy(s_norm.astype(np.float32)).unsqueeze(0).to(self.device)
+
+            with torch.amp.autocast("cuda", dtype=self._amp_dtype, enabled=self.device.type == "cuda"):
+                if arch == "act":
+                    pred_norm, _, _ = model(imgs_t, s_t)
+                else:
+                    t_emb = self._get_text_embed(key, prompt, cfg)
+                    pred_norm, _, _ = model(imgs_t, s_t, t_emb)
+            p = pred_norm[0].float().cpu().numpy() * stats["action_std"][None, :] + stats["action_mean"][None, :]
+            if action_mode == "delta_arm_abs_gripper":
+                dmask = _arm_delta_mask(p.shape[1])
+                p[:, dmask] += state[None, dmask]
+            preds.append(p)
+
+        min_len = min(len(p) for p in preds)
+        pred = np.mean([p[:min_len] for p in preds], axis=0).astype(np.float32)
+
         if self.temporal_ensemble and horizon == 1:
             self._te_history.append((self._te_step, pred))
             cutoff = self._te_step - len(pred) + 1
