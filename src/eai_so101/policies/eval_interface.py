@@ -11,6 +11,9 @@ import numpy as np
 import torch
 
 
+DEFAULT_REAL_TEXT_EMBEDS = Path(__file__).resolve().with_name("real_task_text_embeds.npz")
+
+
 @dataclass
 class DeployPolicyConfig:
     policy_type: Literal["single_arm", "dual_arm"] = "single_arm"
@@ -19,6 +22,7 @@ class DeployPolicyConfig:
     pick_checkpoint_path: str = ""
     place_checkpoint_path: str = ""
     real_checkpoints: dict[str, str] = field(default_factory=dict)
+    text_embeds_path: str = ""
     action_horizon: int = 16
     replan_every: int = 8
     temporal_ensemble: bool = False
@@ -34,6 +38,10 @@ class RealACTPolicyRunner:
     Accepts either nested `{"images": {...}, "state": {...}, "prompt": ...}` or flat LeRobot keys
     `{"observation.images.front": ..., "observation.state": ..., "task": ...}`. When `real_checkpoints`
     maps task names (`lift`/`stack`/`sort`) to checkpoints, automatically routes by prompt.
+
+    Uses precomputed offline 408-d text embeddings (`real_task_text_embeds.npz`) whenever available so
+    real-robot deployment needs zero internet access and zero HuggingFace/transformers runtime overhead,
+    while preserving exact canonical training prompt alignment (e.g. `lift` -> `"lift up the red cube"`).
     """
 
     def __init__(
@@ -43,10 +51,16 @@ class RealACTPolicyRunner:
         device: str = "cuda",
         temporal_ensemble: bool = False,
         ensemble_m: float = 0.05,
+        text_embeds_path: str | Path | None = None,
     ) -> None:
-        from eai_so101.policies.lang_act import LangACTConfig, LangACTPolicy, TextEncoderCache
+        from eai_so101.policies.lang_act import LangACTConfig, LangACTPolicy
 
         self.device = torch.device(device if torch.cuda.is_available() else "cpu")
+        self._amp_dtype = (
+            torch.bfloat16
+            if (self.device.type == "cuda" and torch.cuda.is_bf16_supported())
+            else torch.float16
+        )
         self.temporal_ensemble = temporal_ensemble
         self.ensemble_m = float(ensemble_m)
         self._te_step: int = 0
@@ -57,18 +71,30 @@ class RealACTPolicyRunner:
         if not self._ckpt_map:
             raise ValueError("RealACTPolicyRunner requires `checkpoint_path` or `real_checkpoints`")
 
+        # Load precomputed offline 408-d embeddings if present (zero HF/transformers dependency)
+        self._precomputed_embeds: dict[str, torch.Tensor] = {}
+        emb_file = Path(text_embeds_path) if text_embeds_path else DEFAULT_REAL_TEXT_EMBEDS
+        if emb_file.is_file():
+            with np.load(emb_file) as data:
+                for k in ("lift", "stack", "sort"):
+                    if k in data:
+                        vec = np.asarray(data[k], dtype=np.float32).reshape(1, -1)
+                        self._precomputed_embeds[k] = torch.from_numpy(vec).to(self.device)
+
         self._models: dict[str, tuple[LangACTPolicy, dict[str, np.ndarray], LangACTConfig]] = {}
-        self._text_enc: TextEncoderCache | None = None
+        self._model_task_names: dict[str, str] = {}
+        self._text_enc: Any = None
         for key, path in self._ckpt_map.items():
             ckpt = torch.load(Path(path), map_location=self.device, weights_only=False)
             cfg = LangACTConfig(**ckpt["config"])
+            cfg.pretrained_backbone = False  # Never attempt ResNet-18 download at inference time
             model = LangACTPolicy(cfg).to(self.device)
             model.load_state_dict(ckpt["model"], strict=True)
             model.eval()
             stats = {k: np.asarray(v, dtype=np.float32) for k, v in ckpt["stats"].items()}
             self._models[key] = (model, stats, cfg)
-            if self._text_enc is None:
-                self._text_enc = TextEncoderCache(model_name=cfg.text_model_name, device=str(self.device))
+            inferred_task = str(ckpt.get("task", key)).lower()
+            self._model_task_names[key] = inferred_task
 
     def reset(self, **kwargs: Any) -> None:
         self._te_step = 0
@@ -83,6 +109,30 @@ class RealACTPolicyRunner:
         if "default" in self._models:
             return "default"
         return next(iter(self._models))
+
+    def _get_text_embed(self, key: str, prompt: str, cfg: Any) -> torch.Tensor:
+        task_name = self._model_task_names.get(key, key)
+        if task_name in self._precomputed_embeds:
+            emb = self._precomputed_embeds[task_name]
+            if emb.shape[-1] == int(cfg.text_dim):
+                return emb
+        if self._text_enc is None:
+            from eai_so101.policies.lang_act import TextEncoderCache
+
+            self._text_enc = TextEncoderCache(model_name=cfg.text_model_name, device=str(self.device))
+        return self._text_enc.encode([prompt], self.device)
+
+    @torch.no_grad()
+    def warmup(self) -> None:
+        """Run one dummy forward pass per loaded model to eliminate first-tick cuDNN latency."""
+        for key, (model, _, cfg) in self._models.items():
+            imgs_t = torch.zeros((1, cfg.num_cams, 3, cfg.img_h, cfg.img_w), dtype=torch.float32, device=self.device)
+            s_t = torch.zeros((1, cfg.state_dim), dtype=torch.float32, device=self.device)
+            t_emb = self._get_text_embed(key, key, cfg)
+            with torch.amp.autocast("cuda", dtype=self._amp_dtype, enabled=self.device.type == "cuda"):
+                model(imgs_t, s_t, t_emb)
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
 
     @staticmethod
     def _resize_rgb(img: np.ndarray, hw: tuple[int, int]) -> np.ndarray:
@@ -141,10 +191,9 @@ class RealACTPolicyRunner:
         imgs_t = torch.from_numpy(np.transpose(imgs, (0, 3, 1, 2)).astype(np.float32) / 255.0).unsqueeze(0).to(self.device)
         s_norm = (state - stats["state_mean"]) / stats["state_std"]
         s_t = torch.from_numpy(s_norm.astype(np.float32)).unsqueeze(0).to(self.device)
-        assert self._text_enc is not None
-        t_emb = self._text_enc.encode([prompt], self.device)
+        t_emb = self._get_text_embed(key, prompt, cfg)
 
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
+        with torch.amp.autocast("cuda", dtype=self._amp_dtype, enabled=self.device.type == "cuda"):
             pred_norm, _, _ = model(imgs_t, s_t, t_emb)
         pred = pred_norm[0].float().cpu().numpy() * stats["action_std"][None, :] + stats["action_mean"][None, :]
         if self.temporal_ensemble and horizon == 1:
@@ -200,6 +249,7 @@ class DeployableSO101Policy:
                 device=config.device,
                 temporal_ensemble=config.temporal_ensemble,
                 ensemble_m=config.ensemble_m,
+                text_embeds_path=config.text_embeds_path or None,
             )
         elif config.backend == "hierarchical_vlm":
             from eai_so101.policies.hierarchical import HierarchicalVLMPolicy
