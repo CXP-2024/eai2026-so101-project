@@ -216,11 +216,11 @@ class EmbodiedSkillAgent:
     def _zone_x_bounds(zone: str | None) -> tuple[float, float] | None:
         z = (zone or "").lower().strip()
         if z == "right":
-            return (0.02, 0.42)
+            return (0.06, 0.42)
         if z == "middle":
             return (0.28, 0.72)
         if z == "left":
-            return (0.58, 0.98)
+            return (0.58, 0.93)
         return None
 
     @staticmethod
@@ -290,17 +290,19 @@ class EmbodiedSkillAgent:
 
         # 2. General open-vocabulary VLM zoom-in crop refinement (e.g., gray cup top handle)
         if allow_vlm_zoom:
-            half = 80
-            x0 = max(0, min(w - 2 * half, cx_px - half))
-            y0 = max(0, min(h - 2 * half, cy_px - half))
-            x1, y1 = min(w, x0 + 2 * half), min(h, y0 + 2 * half)
+            half = 52
+            x0 = max(0, cx_px - half)
+            x1 = min(w, cx_px + half)
+            y0 = max(0, cy_px - half)
+            y1 = min(h, cy_px + half)
             crop = front_rgb[y0:y1, x0:x1]
             if crop.shape[0] >= 40 and crop.shape[1] >= 40:
-                zoom = cv2.resize(crop, (400, 400), interpolation=cv2.INTER_CUBIC)
+                zoom = cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC)
                 user_txt = (
-                    f"ZOOMED-IN view around '{target_desc}'. "
+                    f"ZOOMED-IN view tightly centered on '{target_desc}'. "
                     f"Return the tight bounding box [x1, y1, x2, y2] (0-1000 in this zoomed image) "
-                    f"around the exact graspable center/top handle of '{target_desc}'. "
+                    f"around the exact graspable center/top handle of '{target_desc}' near the center of the crop "
+                    f"(ignore robot arm links near image edges). "
                     f'Return ONLY valid JSON: {{"{target_desc}": [x1, y1, x2, y2]}}.'
                 )
                 try:
@@ -313,9 +315,11 @@ class EmbodiedSkillAgent:
                     )
                     pt = self._extract_bbox_fuzzy(payload, target_desc.lower().strip(), single_target=True)
                     if pt is not None:
-                        rx = (x0 + pt[0] * (x1 - x0)) / float(w)
-                        ry = (y0 + pt[1] * (y1 - y0)) / float(h)
-                        return float(np.clip(rx, 0.02, 0.98)), float(np.clip(ry, 0.02, 0.98))
+                        rx = float(np.clip((x0 + pt[0] * (x1 - x0)) / float(w), 0.02, 0.98))
+                        ry = float(np.clip((y0 + pt[1] * (y1 - y0)) / float(h), 0.02, 0.98))
+                        # Reject outlier jumps onto peripheral background/robot links
+                        if float(np.hypot(rx - coarse_xy[0], ry - coarse_xy[1])) <= 0.055:
+                            return rx, ry
                 except Exception:
                     pass
         return coarse_xy
@@ -329,7 +333,7 @@ class EmbodiedSkillAgent:
             return None
         h, w = front_rgb.shape[:2]
         x0, x1 = int(zb[0] * w), int(zb[1] * w)
-        y0, y1 = int(0.14 * h), int(0.88 * h)
+        y0, y1 = int(0.32 * h), int(0.88 * h)  # Exclude upper robot-arm base/rail above tabletop
         crop = front_rgb[y0:y1, x0:x1]
         if crop.shape[0] < 40 or crop.shape[1] < 40:
             return None

@@ -765,14 +765,15 @@ def mask_active_zone_frames(frames_rgb: list[np.ndarray], active_zone: str) -> l
     if not frames_rgb:
         return []
     ref = frames_rgb[0]
-    _, w = ref.shape[:2]
+    h, w = ref.shape[:2]
     x0, x1 = _active_zone_x_bounds(active_zone, w)
-    if x1 <= x0:
-        return [im.copy() for im in frames_rgb]
+    y_top = int(0.28 * h)
     out: list[np.ndarray] = []
     for im in frames_rgb:
         cp = im.copy()
-        cp[:, x0:x1] = ref[:, x0:x1]
+        cp[:y_top, :] = ref[:y_top, :]
+        if x1 > x0:
+            cp[:, x0:x1] = ref[:, x0:x1]
         out.append(cp)
     return out
 

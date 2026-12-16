@@ -127,82 +127,127 @@ def _pick_cup(
     wait_for_swap: bool,
     record_frames: list[tuple[int, np.ndarray]] | None = None,
     max_attempts: int = 3,
-) -> tuple[dict[str, Any], float]:
+    prior_xy: tuple[float, float] | None = None,
+) -> tuple[dict[str, Any], float, np.ndarray]:
     pick = agent.registry.get("pick")
     retract = RetractSkill()
     slot_idx = {"right": 0, "middle": 1, "left": 2}[zone]
+    grip_idx = 11 if arm == "right" else 5
     max_z = 0.0
+    last_act = np.concatenate([ARM_HOME_QPOS, ARM_HOME_QPOS]).astype(np.float32)
 
     for _ in range(max_attempts):
         front = obs["images"]["front"]
-        coarse = agent._ground_in_zone_crop(front, "gray cup", zone) or ZONE_DEFAULT_XY[zone]
-        fine = agent._refine_target_local(front, "gray cup", coarse, zone_hint=zone, allow_vlm_zoom=True)
+        coarse = (
+            prior_xy
+            if prior_xy is not None
+            else (agent._ground_in_zone_crop(front, "gray cup top handle", zone) or ZONE_DEFAULT_XY[zone])
+        )
+        fine = agent._refine_target_local(front, "gray cup top handle", coarse, zone_hint=zone, allow_vlm_zoom=True)
         call = SkillCall(
             name="pick",
             arm=arm,
             target_xy=fine,
-            prompt=f"{arm} arm: pick the gray cup in the {zone} zone cube",
+            prompt=f"{arm} arm: pick the gray cup",
         )
         pick.start(call, obs)
+        post_trigger = 0
         for st in range(110):
-            obs, _, term, trunc, info = env.step(pick.step(obs))
+            act = pick.step(obs)
+            last_act = act.copy()
+            obs, _, term, trunc, info = env.step(act)
             if record_frames is not None:
                 record_frames.append((env.step_count, obs["images"]["front"].copy()))
             for c_i in range(3):
                 if env._cup_current_slot[c_i] == slot_idx:
                     max_z = max(max_z, float(env.cups[c_i].get_pose().p[2]))
-            if wait_for_swap:
-                if env.swap_triggered and not env.swap_done:
-                    continue
-                if env.swap_done and st >= 70:
-                    return obs, max_z
+            if wait_for_swap and env.swap_triggered:
+                post_trigger += 1
+                # Let PickSkill finish 8 more upward-lift steps before holding last commanded PD target
+                if post_trigger >= 8 or env.swap_done:
+                    hold = last_act.copy()
+                    hold[grip_idx] = min(float(hold[grip_idx]), 0.0)
+                    for _ in range(45):
+                        if env.swap_done:
+                            break
+                        obs, _, term, trunc, _ = env.step(hold)
+                        if record_frames is not None:
+                            record_frames.append((env.step_count, obs["images"]["front"].copy()))
+                        if term or trunc:
+                            break
+                    return obs, max_z, hold
             else:
                 if info.get("success", False):
-                    return obs, max_z
+                    return obs, max_z, last_act
             if term or trunc:
-                return obs, max_z
+                return obs, max_z, last_act
 
         if (wait_for_swap and env.swap_triggered) or (not wait_for_swap and max_z > 0.055):
             break
         retract.start(SkillCall(name="retract", arm=arm), obs)
-        for _ in range(14):
+        for _ in range(20):
             obs, _, _, _, _ = env.step(retract.step(obs))
             if record_frames is not None:
                 record_frames.append((env.step_count, obs["images"]["front"].copy()))
 
+    hold = last_act.copy()
+    hold[grip_idx] = min(float(hold[grip_idx]), 0.0)
     if wait_for_swap and env.swap_triggered and not env.swap_done:
-        hold = np.concatenate([obs["state"]["left_arm"], obs["state"]["right_arm"]]).astype(np.float32)
         for _ in range(45):
             if env.swap_done:
                 break
             obs, _, _, _, _ = env.step(hold)
             if record_frames is not None:
                 record_frames.append((env.step_count, obs["images"]["front"].copy()))
-    return obs, max_z
+    return obs, max_z, hold
 
 
 def _park_cup_and_retract(
-    env: DynamicSwapPairEnv, obs: dict[str, Any], agent: EmbodiedSkillAgent, arm: str, orig_zone: str
+    env: DynamicSwapPairEnv,
+    obs: dict[str, Any],
+    agent: EmbodiedSkillAgent,
+    arm: str,
+    orig_zone: str,
+    hold_act: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Place Cup #1 cleanly off-slot and retract the arm to ARM_HOME_QPOS so the opposite arm is in-distribution."""
-    place = agent.registry.get("place")
-    park_xy = (0.14, 0.78) if orig_zone == "right" else ((0.86, 0.78) if orig_zone == "left" else (0.14 if arm == "right" else 0.86, 0.78))
-    park_zone = "right" if park_xy[0] < 0.35 else "left"
-    place.start(
-        SkillCall(
-            name="place",
-            arm=arm,
-            target_xy=park_xy,
-            prompt=f"{arm} arm: place the gray cup in the {park_zone} zone (front)",
-        ),
-        obs,
+    """Swing held Cup #1 outward via shoulder_pan away from the table center, release, and retract to home."""
+    base_act = (
+        hold_act.copy()
+        if hold_act is not None
+        else np.concatenate([obs["state"]["left_arm"], obs["state"]["right_arm"]]).astype(np.float32)
     )
-    for _ in range(70):
-        obs, _, _, _, _ = env.step(place.step(obs))
+    pan_idx = 6 if arm == "right" else 0
+    grip_idx = 11 if arm == "right" else 5
+    # Verified outward shoulder_pan direction: +pan moves right arm to y<-0.23, -pan moves left arm to y>+0.26
+    pan_delta = 0.72 if arm == "right" else -0.72
+    base_act[grip_idx] = min(float(base_act[grip_idx]), 0.0)
+    pan_start = float(base_act[pan_idx])
+    pan_end = float(np.clip(pan_start + pan_delta, -1.75, 1.75))
+
+    # 1. Smoothly rotate outward while keeping lift height & clamping torque
+    for k in range(1, 25):
+        a = base_act.copy()
+        a[pan_idx] = pan_start + (pan_end - pan_start) * (k / 24.0)
+        obs, _, term, trunc, _ = env.step(a)
+        if term or trunc:
+            return obs
+
+    # 2. Release cup cleanly at the outer edge (sep ~10-14 cm from cube, far from middle cup)
+    open_act = base_act.copy()
+    open_act[pan_idx] = pan_end
+    open_act[grip_idx] = 0.85
+    for _ in range(10):
+        obs, _, term, trunc, _ = env.step(open_act)
+        if term or trunc:
+            return obs
+
+    # 3. Retract smoothly to ARM_HOME_QPOS so the opposite arm's VLA PickSkill sees in-distribution proprio
     retract = RetractSkill()
     retract.start(SkillCall(name="retract", arm=arm), obs)
-    for _ in range(16):
-        obs, _, _, _, _ = env.step(retract.step(obs))
+    for _ in range(20):
+        obs, _, term, trunc, _ = env.step(retract.step(obs))
+        if term or trunc:
+            return obs
     return obs
 
 
@@ -227,7 +272,7 @@ def main(
         device="cuda",
         replan_every=32,
     )
-    env = DynamicSwapPairEnv(render_obs=True, rt_spp=2, max_steps=750)
+    env = DynamicSwapPairEnv(render_obs=True, rt_spp=4, max_steps=950)
     t_start = time.time()
     episodes: list[dict[str, Any]] = []
 
@@ -260,7 +305,7 @@ def main(
 
         # Cup #1 pick (triggers mid-episode swap of other two cups!)
         step1_frames: list[tuple[int, np.ndarray]] = [(env.step_count, obs["images"]["front"].copy())]
-        obs, max_z1 = _pick_cup(env, obs, agent, first_zone, first_arm, wait_for_swap=True, record_frames=step1_frames, max_attempts=3)
+        obs, max_z1, hold1 = _pick_cup(env, obs, agent, first_zone, first_arm, wait_for_swap=True, record_frames=step1_frames, max_attempts=3)
 
         if not env.swap_done or env.swap_start_step is None:
             rec = {
@@ -329,10 +374,11 @@ def main(
         mot_ok = bool(mot_zone == gt_new_second_zone)
 
         # Park Cup #1 aside & retract first arm, then lift Cup #2 at `mot_zone`!
-        obs = _park_cup_and_retract(env, obs, agent, first_arm, first_zone)
+        obs = _park_cup_and_retract(env, obs, agent, first_arm, first_zone, hold_act=hold1)
         other_arm = "left" if first_arm == "right" else "right"
         second_arm = "right" if mot_zone == "right" else ("left" if mot_zone == "left" else other_arm)
-        obs, max_z2 = _pick_cup(env, obs, agent, mot_zone, second_arm, wait_for_swap=False, max_attempts=3)
+        mot_prior_xy = (float(m_xy[0]) / 1000.0, float(m_xy[1]) / 1000.0)
+        obs, max_z2, _ = _pick_cup(env, obs, agent, mot_zone, second_arm, wait_for_swap=False, max_attempts=3, prior_xy=mot_prior_xy)
         ok_e2e, finfo = env._check_success()
 
         rec = {
