@@ -216,11 +216,11 @@ class EmbodiedSkillAgent:
     def _zone_x_bounds(zone: str | None) -> tuple[float, float] | None:
         z = (zone or "").lower().strip()
         if z == "right":
-            return (0.06, 0.42)
+            return (0.04, 0.40)
         if z == "middle":
             return (0.28, 0.72)
         if z == "left":
-            return (0.58, 0.93)
+            return (0.60, 0.96)
         return None
 
     @staticmethod
@@ -288,9 +288,42 @@ class EmbodiedSkillAgent:
                 if c_pt is not None:
                     return c_pt
 
-        # 2. General open-vocabulary VLM zoom-in crop refinement (e.g., gray cup top handle)
+        # 2. Fast local distance-transform polish for achromatic raised graspable handles (e.g., gray cup knobs)
+        if any(kw in td_low for kw in ("cup", "handle", "knob", "lid", "gray", "grey")):
+            clean = self._mask_parked_arm_corners(front_rgb)
+            half_dt = 64
+            x0 = max(0, cx_px - half_dt)
+            x1 = min(w, cx_px + half_dt)
+            y0 = max(0, cy_px - half_dt)
+            y1 = min(h, cy_px + half_dt)
+            zb = self._zone_x_bounds(zone_hint)
+            if zb is not None:
+                x0 = max(x0, int(zb[0] * w))
+                x1 = min(x1, int(zb[1] * w))
+            if (x1 - x0) >= 24 and (y1 - y0) >= 24:
+                roi = clean[y0:y1, x0:x1]
+                hsv = cv2.cvtColor(roi, cv2.COLOR_RGB2HSV)
+                # Uniform compact achromatic top surface (S<38, V in [132,148]): separates raised knob from shadow/rim
+                mask = ((hsv[:, :, 1] < 38) & (hsv[:, :, 2] >= 136) & (hsv[:, :, 2] <= 147)).astype(np.uint8)
+                mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+                mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+                if int(mask.sum()) >= 100:
+                    dt = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
+                    yy, xx = np.mgrid[0 : dt.shape[0], 0 : dt.shape[1]]
+                    rcx, rcy = float(cx_px - x0), float(cy_px - y0)
+                    prior = np.exp(-0.5 * (((xx - rcx) / 80.0) ** 2 + ((yy - rcy) / 80.0) ** 2))
+                    score = dt * prior
+                    py, px = np.unravel_index(int(np.argmax(score)), score.shape)
+                    peak_d = float(dt[py, px])
+                    if peak_d >= 5.0:
+                        core = (dt >= 0.80 * peak_d) & ((xx - px) ** 2 + (yy - py) ** 2 <= (peak_d * 1.3) ** 2)
+                        rx = float(np.clip((x0 + float(xx[core].mean())) / float(w), 0.02, 0.98))
+                        ry = float(np.clip((y0 + float(yy[core].mean())) / float(h), 0.02, 0.98))
+                        return rx, ry
+
+        # 3. General open-vocabulary VLM zoom-in crop refinement (fallback for arbitrary non-colored objects)
         if allow_vlm_zoom:
-            half = 52
+            half = 56
             x0 = max(0, cx_px - half)
             x1 = min(w, cx_px + half)
             y0 = max(0, cy_px - half)
@@ -317,46 +350,64 @@ class EmbodiedSkillAgent:
                     if pt is not None:
                         rx = float(np.clip((x0 + pt[0] * (x1 - x0)) / float(w), 0.02, 0.98))
                         ry = float(np.clip((y0 + pt[1] * (y1 - y0)) / float(h), 0.02, 0.98))
-                        # Reject outlier jumps onto peripheral background/robot links
-                        if float(np.hypot(rx - coarse_xy[0], ry - coarse_xy[1])) <= 0.055:
+                        if float(np.hypot(rx - coarse_xy[0], ry - coarse_xy[1])) <= 0.075:
                             return rx, ry
                 except Exception:
                     pass
         return coarse_xy
 
+    @staticmethod
+    def _mask_parked_arm_corners(front_rgb: np.ndarray) -> np.ndarray:
+        """Mask only the two fixed upper-outer robot-arm hardware corners outside the tabletop workspace."""
+        out = front_rgb.copy()
+        h, w = out.shape[:2]
+        fill = (225, 225, 225)
+        cv2.rectangle(out, (0, 0), (int(0.18 * w), int(0.42 * h)), fill, -1)
+        cv2.rectangle(out, (int(0.82 * w), 0), (w, int(0.42 * h)), fill, -1)
+        return out
+
     def _ground_in_zone_crop(
         self, front_rgb: np.ndarray, target: str, zone: str
     ) -> tuple[float, float] | None:
-        """Ground a single object strictly inside a 2x-upscaled zone ROI crop (prevents cross-zone hallucination)."""
+        """Ground a target inside a zone using full-width tabletop context (arm-corner masked) to preserve
+        comparative scene layout while preventing robot-arm bracket false positives."""
         zb = self._zone_x_bounds(zone)
         if zb is None:
             return None
         h, w = front_rgb.shape[:2]
-        x0, x1 = int(zb[0] * w), int(zb[1] * w)
-        y0, y1 = int(0.32 * h), int(0.88 * h)  # Exclude upper robot-arm base/rail above tabletop
-        crop = front_rgb[y0:y1, x0:x1]
-        if crop.shape[0] < 40 or crop.shape[1] < 40:
-            return None
-        zoom = cv2.resize(crop, (int(crop.shape[1] * 1.8), int(crop.shape[0] * 1.8)), interpolation=cv2.INTER_CUBIC)
+        clean = self._mask_parked_arm_corners(front_rgb)
+        x0, x1 = int(0.04 * w), int(0.96 * w)
+        y0, y1 = int(0.28 * h), int(0.88 * h)
+        band = cv2.resize(clean[y0:y1, x0:x1], (640, 420), interpolation=cv2.INTER_CUBIC)
+        bh, bw = band.shape[:2]
+        cv2.rectangle(band, (0, bh - 24), (int(0.34 * bw), bh), (180, 50, 50), -1)
+        cv2.rectangle(band, (int(0.34 * bw), bh - 24), (int(0.66 * bw), bh), (55, 65, 81), -1)
+        cv2.rectangle(band, (int(0.66 * bw), bh - 24), (bw, bh), (37, 99, 235), -1)
+        cv2.putText(band, "RIGHT ZONE", (35, bh - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(band, "MIDDLE ZONE", (int(0.34 * bw) + 45, bh - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(band, "LEFT ZONE", (int(0.66 * bw) + 45, bh - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+
         k = target.lower().strip()
         user_txt = (
-            f"Cropped view showing ONLY the {zone.upper()} ZONE. Locate '{k}' inside this view. "
+            f"Tabletop workspace view showing RIGHT ZONE (image-left), MIDDLE ZONE (center), and LEFT ZONE (image-right). "
+            f"Locate '{k}' strictly inside the {zone.upper()} ZONE. "
             f"If it is a cup/container, tightly box its DARK TOP HANDLE rather than the wide base. "
-            f'Return ONLY valid JSON: {{"{k}": [x1, y1, x2, y2]}} in 0-1000 coordinates of this cropped image.'
+            f'Return ONLY valid JSON: {{"{k}": [x1, y1, x2, y2]}} in 0-1000 coordinates of this image.'
         )
         try:
             payload, _, _, _ = self.client.chat_vision_json(
                 system_prompt=GROUNDING_SYSTEM_PROMPT,
                 user_text=user_txt,
-                images=[(f"{zone.upper()} ZONE cropped view (0-1000 grid):", draw_vlm_coordinate_grid(zoom))],
+                images=[("Tabletop workspace view (0-1000 grid):", draw_vlm_coordinate_grid(band))],
                 max_tokens=180,
                 temperature=0.0,
             )
             pt = self._extract_bbox_fuzzy(payload, k, single_target=True)
             if pt is not None:
-                rx = (x0 + pt[0] * (x1 - x0)) / float(w)
-                ry = (y0 + pt[1] * (y1 - y0)) / float(h)
-                return float(np.clip(rx, 0.02, 0.98)), float(np.clip(ry, 0.02, 0.98))
+                rx = float(np.clip((x0 + pt[0] * (x1 - x0)) / float(w), 0.02, 0.98))
+                ry = float(np.clip((y0 + pt[1] * (y1 - y0)) / float(h), 0.02, 0.98))
+                if zb[0] <= rx <= zb[1]:
+                    return rx, ry
         except Exception:
             pass
         return None

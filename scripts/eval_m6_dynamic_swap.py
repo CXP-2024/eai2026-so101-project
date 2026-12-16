@@ -29,6 +29,7 @@ from eai_so101.vlm.memory import (
     draw_vlm_coordinate_grid,
     track_mid_episode_motion,
 )
+from eai_so101.policies.visual_prompt import find_cube_centroid_hsv
 from eai_so101.vlm.skill_agent import EmbodiedSkillAgent
 
 
@@ -118,6 +119,19 @@ def _general_vlm_mid_monitor(
     return extract_json_payload(raw) or {"raw": raw}
 
 
+def _is_cube_visible_in_zone(front_rgb: np.ndarray, color: str, zone: str) -> bool:
+    """Pure-RGB Phase-4 visual verification: check whether the hidden colored cube is now exposed in `zone`."""
+    zb = EmbodiedSkillAgent._zone_x_bounds(zone)
+    if zb is None or color not in ("red", "green", "blue", "yellow"):
+        return True
+    h, w = front_rgb.shape[:2]
+    masked = np.zeros_like(front_rgb)
+    x0, x1 = int(zb[0] * w), int(zb[1] * w)
+    y0, y1 = int(0.32 * h), int(0.86 * h)
+    masked[y0:y1, x0:x1] = front_rgb[y0:y1, x0:x1]
+    return find_cube_centroid_hsv(masked, color) is not None
+
+
 def _pick_cup(
     env: DynamicSwapPairEnv,
     obs: dict[str, Any],
@@ -127,7 +141,7 @@ def _pick_cup(
     wait_for_swap: bool,
     record_frames: list[tuple[int, np.ndarray]] | None = None,
     max_attempts: int = 3,
-    prior_xy: tuple[float, float] | None = None,
+    stop_on_lift: bool = False,
 ) -> tuple[dict[str, Any], float, np.ndarray]:
     pick = agent.registry.get("pick")
     retract = RetractSkill()
@@ -135,15 +149,21 @@ def _pick_cup(
     grip_idx = 11 if arm == "right" else 5
     max_z = 0.0
     last_act = np.concatenate([ARM_HOME_QPOS, ARM_HOME_QPOS]).astype(np.float32)
+    # Small symmetric in-distribution retry micro-offsets (~5px) to break deterministic graze modes
+    retry_offsets = [(0.0, 0.0), (0.009, 0.001), (-0.009, -0.006)]
+    base_fine: tuple[float, float] | None = None
 
-    for _ in range(max_attempts):
+    for att in range(max_attempts):
         front = obs["images"]["front"]
-        coarse = (
-            prior_xy
-            if prior_xy is not None
-            else (agent._ground_in_zone_crop(front, "gray cup top handle", zone) or ZONE_DEFAULT_XY[zone])
-        )
-        fine = agent._refine_target_local(front, "gray cup top handle", coarse, zone_hint=zone, allow_vlm_zoom=True)
+        coarse = agent._ground_in_zone_crop(front, "gray cup top handle", zone) or ZONE_DEFAULT_XY[zone]
+        raw_fine = agent._refine_target_local(front, "gray cup top handle", coarse, zone_hint=zone, allow_vlm_zoom=True)
+        if base_fine is None:
+            base_fine = raw_fine
+        fine = raw_fine
+        if att > 0 and float(np.hypot(raw_fine[0] - base_fine[0], raw_fine[1] - base_fine[1])) < 0.006:
+            dx, dy = retry_offsets[min(att, len(retry_offsets) - 1)]
+            fine = (float(np.clip(raw_fine[0] + dx, 0.04, 0.96)), float(np.clip(raw_fine[1] + dy, 0.28, 0.86)))
+
         call = SkillCall(
             name="pick",
             arm=arm,
@@ -152,19 +172,22 @@ def _pick_cup(
         )
         pick.start(call, obs)
         post_trigger = 0
-        for st in range(110):
+        lifted_hold = 0
+        for st in range(106):
             act = pick.step(obs)
             last_act = act.copy()
             obs, _, term, trunc, info = env.step(act)
             if record_frames is not None:
                 record_frames.append((env.step_count, obs["images"]["front"].copy()))
+            cur_z = 0.0
             for c_i in range(3):
                 if env._cup_current_slot[c_i] == slot_idx:
-                    max_z = max(max_z, float(env.cups[c_i].get_pose().p[2]))
+                    cur_z = float(env.cups[c_i].get_pose().p[2])
+                    max_z = max(max_z, cur_z)
             if wait_for_swap and env.swap_triggered:
                 post_trigger += 1
-                # Let PickSkill finish 8 more upward-lift steps before holding last commanded PD target
-                if post_trigger >= 8 or env.swap_done:
+                # Finish 4 upward-lift steps (capped before chunk-end) then freeze PD hold target
+                if post_trigger >= 4 or st >= 88 or env.swap_done:
                     hold = last_act.copy()
                     hold[grip_idx] = min(float(hold[grip_idx]), 0.0)
                     for _ in range(45):
@@ -176,6 +199,13 @@ def _pick_cup(
                         if term or trunc:
                             break
                     return obs, max_z, hold
+            elif stop_on_lift:
+                if cur_z > 0.055:
+                    lifted_hold += 1
+                    if lifted_hold >= 4:
+                        hold = last_act.copy()
+                        hold[grip_idx] = min(float(hold[grip_idx]), 0.0)
+                        return obs, max_z, hold
             else:
                 if info.get("success", False):
                     return obs, max_z, last_act
@@ -185,7 +215,7 @@ def _pick_cup(
         if (wait_for_swap and env.swap_triggered) or (not wait_for_swap and max_z > 0.055):
             break
         retract.start(SkillCall(name="retract", arm=arm), obs)
-        for _ in range(20):
+        for _ in range(22):
             obs, _, _, _, _ = env.step(retract.step(obs))
             if record_frames is not None:
                 record_frames.append((env.step_count, obs["images"]["front"].copy()))
@@ -373,12 +403,20 @@ def main(
         mot_zone = "right" if m_xy[0] < 350 else ("left" if m_xy[0] > 650 else "middle")
         mot_ok = bool(mot_zone == gt_new_second_zone)
 
-        # Park Cup #1 aside & retract first arm, then lift Cup #2 at `mot_zone`!
+        # Park Cup #1 aside & retract first arm
         obs = _park_cup_and_retract(env, obs, agent, first_arm, first_zone, hold_act=hold1)
-        other_arm = "left" if first_arm == "right" else "right"
-        second_arm = "right" if mot_zone == "right" else ("left" if mot_zone == "left" else other_arm)
-        mot_prior_xy = (float(m_xy[0]) / 1000.0, float(m_xy[1]) / 1000.0)
-        obs, max_z2, _ = _pick_cup(env, obs, agent, mot_zone, second_arm, wait_for_swap=False, max_attempts=3, prior_xy=mot_prior_xy)
+        # Phase-4 closed-loop pure-RGB verification: verify the Stage-1 target cube is now exposed in `first_zone`!
+        s1_colors = s1.get("slot_colors") if isinstance(s1, dict) else None
+        expected_c1 = str(s1_colors.get(first_zone, "")).lower().strip() if isinstance(s1_colors, dict) else ""
+        if expected_c1 in ("red", "green", "blue", "yellow") and not _is_cube_visible_in_zone(obs["images"]["front"], expected_c1, first_zone):
+            obs, z1_rec, hold1_rec = _pick_cup(env, obs, agent, first_zone, first_arm, wait_for_swap=False, max_attempts=2, stop_on_lift=True)
+            max_z1 = max(max_z1, z1_rec)
+            obs = _park_cup_and_retract(env, obs, agent, first_arm, first_zone, hold_act=hold1_rec)
+
+        # General collision-avoidance arm choice: for shared `middle` zone, use `first_arm` whose side zone
+        # was already cleared instead of reaching over the untouched object on `other_arm`'s side.
+        second_arm = "right" if mot_zone == "right" else ("left" if mot_zone == "left" else first_arm)
+        obs, max_z2, _ = _pick_cup(env, obs, agent, mot_zone, second_arm, wait_for_swap=False, max_attempts=3)
         ok_e2e, finfo = env._check_success()
 
         rec = {
