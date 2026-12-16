@@ -598,3 +598,186 @@ class HiddenCupRetrieveEnv(_MemBenchBaseEnv):
             "swaps": self.swaps,
             "cup_z": round(float(p_cup[2]), 4),
         }
+
+
+class DynamicSwapPairEnv(HiddenCupRetrieveEnv):
+    """M6 (Dynamic Mid-Episode Perturbation + Relational Working Memory):
+    3 cubes of 2 colors (x, x, y) are revealed at t=0..19, covered by 3 identical opaque gray
+    hollow cups at t=20..40, and settled by t=45 (NO opening shuffle). The prompt asks to uncover
+    both cups hiding the two same-color cubes (without naming color x). As soon as the robot uncovers
+    one of the two matching cups, the environment smoothly swaps the OTHER two covered cups mid-episode
+    along counter-rotating 34-step semicircular arcs.
+    """
+
+    def __init__(self, **kwargs: Any) -> None:
+        self.pair_color: str = "red"
+        self.odd_color: str = "blue"
+        self._slot_colors: list[str] = ["red", "blue", "red"]
+        self._slot_cube_keys: list[str] = ["red_0", "blue_0", "red_1"]
+        self._cup_current_slot: list[int] = [0, 1, 2]
+        self._first_opened_cup: int | None = None
+        self._first_open_hold: int = 0
+        self.swap_triggered: bool = False
+        self.swap_start_step: int | None = None
+        self.swap_done: bool = False
+        self.swapped_cups: tuple[int, int] | None = None
+        self.swapped_slots: tuple[int, int] | None = None
+        self.wrong_cup_opened: bool = False
+        kwargs.pop("cue_steps", None)
+        kwargs.setdefault("max_steps", 750)
+        super().__init__(num_swaps=0, **kwargs)
+        self.cue_steps = 46
+
+    def _create_task_objects(self) -> None:
+        for col in ("red", "green", "blue"):
+            rgba = COLOR_RGBA[col]
+            for idx in (0, 1):
+                key = f"{col}_{idx}"
+                self.cubes[key] = self._add_cube(f"cube_{key}", rgba)
+        self.cups = [self._add_hollow_cup(f"cup_{i}") for i in range(3)]
+
+    def _reset_task_objects(self, rng: np.random.Generator) -> None:
+        colors = ["red", "green", "blue"]
+        rng.shuffle(colors)
+        self.pair_color = colors[0]
+        self.odd_color = colors[1]
+
+        for ent in self.cubes.values():
+            self._hide_actor(ent)
+
+        assignment = [
+            (self.pair_color, f"{self.pair_color}_0"),
+            (self.pair_color, f"{self.pair_color}_1"),
+            (self.odd_color, f"{self.odd_color}_0"),
+        ]
+        perm = rng.permutation(3)
+        self._slot_colors = [assignment[i][0] for i in perm]
+        self._slot_cube_keys = [assignment[i][1] for i in perm]
+        self._cup_current_slot = [0, 1, 2]
+        self._first_opened_cup = None
+        self._first_open_hold = 0
+        self.swap_triggered = False
+        self.swap_start_step = None
+        self.swap_done = False
+        self.swapped_cups = None
+        self.swapped_slots = None
+        self.wrong_cup_opened = False
+
+        self.prompt = (
+            "Observe the three colored cubes at the start before they are covered by identical gray cups. "
+            "Two cubes share the SAME color and one has a different color. "
+            "Uncover BOTH gray cups hiding the two cubes of the same color (do not uncover the single odd-colored cube)."
+        )
+        self._update_cue_visuals(0)
+
+    def _set_cup_and_cube(self, cup_idx: int, x: float, y: float, cup_z: float = 0.001) -> None:
+        ckey = self._slot_cube_keys[cup_idx]
+        self.cups[cup_idx].set_pose(sapien.Pose([x, y, cup_z]))
+        self.cubes[ckey].set_pose(sapien.Pose([x, y, CUBE_HALF_SIZE + 0.0005]))
+        for ent in (self.cups[cup_idx], self.cubes[ckey]):
+            body = ent.find_component_by_type(sapien.physx.PhysxRigidDynamicComponent)
+            if body is not None:
+                body.set_linear_velocity([0.0, 0.0, 0.0])
+                body.set_angular_velocity([0.0, 0.0, 0.0])
+
+    def _is_cup_uncovered(self, cup_idx: int) -> bool:
+        p_cup = self.cups[cup_idx].get_pose().p
+        p_cube = self.get_cube_pose(self._slot_cube_keys[cup_idx])[0]
+        return bool(
+            float(p_cup[2]) > 0.052
+            or np.hypot(float(p_cup[0] - p_cube[0]), float(p_cup[1] - p_cube[1])) > 0.048
+        )
+
+    def _update_cue_visuals(self, step_idx: int) -> None:
+        if step_idx < self.cue_steps:
+            if step_idx <= 19:
+                for i in range(3):
+                    sx, sy = self.SLOTS_XY[i]
+                    self.cups[i].set_pose(sapien.Pose([0.322, sy, 0.001]))
+                    self.cubes[self._slot_cube_keys[i]].set_pose(sapien.Pose([sx, sy, CUBE_HALF_SIZE + 0.0005]))
+            elif step_idx <= 40:
+                u = (step_idx - 20) / 20.0
+                u_s = u * u * (3.0 - 2.0 * u)
+                for i in range(3):
+                    sx, sy = self.SLOTS_XY[i]
+                    cx = 0.322 * (1.0 - u_s) + sx * u_s
+                    cz = 0.001 + 0.075 * np.sin(np.pi * u)
+                    self.cups[i].set_pose(sapien.Pose([cx, sy, cz]))
+                    self.cubes[self._slot_cube_keys[i]].set_pose(sapien.Pose([sx, sy, CUBE_HALF_SIZE + 0.0005]))
+            else:
+                for i in range(3):
+                    sx, sy = self.SLOTS_XY[i]
+                    self._set_cup_and_cube(i, sx, sy, cup_z=0.001)
+            return
+
+        if not self.swap_triggered:
+            for c_i in range(3):
+                if self._slot_colors[c_i] == self.pair_color and self._is_cup_uncovered(c_i):
+                    if self._first_opened_cup == c_i:
+                        self._first_open_hold += 1
+                    else:
+                        self._first_opened_cup = c_i
+                        self._first_open_hold = 1
+                    if self._first_open_hold >= 5:
+                        others = [j for j in range(3) if j != c_i]
+                        self.swap_triggered = True
+                        self.swap_start_step = step_idx
+                        self.swapped_cups = (others[0], others[1])
+                        self.swapped_slots = (self._cup_current_slot[others[0]], self._cup_current_slot[others[1]])
+                    break
+            return
+
+        if self.swap_triggered and not self.swap_done:
+            assert self.swap_start_step is not None and self.swapped_cups is not None and self.swapped_slots is not None
+            ca, cb = self.swapped_cups
+            sa, sb = self.swapped_slots
+            dt = step_idx - self.swap_start_step
+            dur = 34
+            if dt <= dur:
+                u = dt / float(dur)
+                u = u * u * (3.0 - 2.0 * u)
+                pa = np.array(self.SLOTS_XY[sa], dtype=np.float64)
+                pb = np.array(self.SLOTS_XY[sb], dtype=np.float64)
+                mid = 0.5 * (pa + pb)
+                half_span = 0.5 * (pb - pa)
+                arc_x = 0.055 * np.sin(np.pi * u)
+                pos_a = mid - np.cos(np.pi * u) * half_span + np.array([arc_x, 0.0])
+                pos_b = mid + np.cos(np.pi * u) * half_span - np.array([arc_x, 0.0])
+                self._set_cup_and_cube(ca, float(pos_a[0]), float(pos_a[1]), cup_z=0.001)
+                self._set_cup_and_cube(cb, float(pos_b[0]), float(pos_b[1]), cup_z=0.001)
+            else:
+                self._cup_current_slot[ca] = sb
+                self._cup_current_slot[cb] = sa
+                self._set_cup_and_cube(ca, *self.SLOTS_XY[sb], cup_z=0.001)
+                self._set_cup_and_cube(cb, *self.SLOTS_XY[sa], cup_z=0.001)
+                self.swap_done = True
+
+    def second_matching_zone_after_swap(self) -> str:
+        assert self._first_opened_cup is not None
+        slot_to_zone = {0: "right", 1: "middle", 2: "left"}
+        for i in range(3):
+            if i != self._first_opened_cup and self._slot_colors[i] == self.pair_color:
+                return slot_to_zone[self._cup_current_slot[i]]
+        raise RuntimeError("No second matching cup found")
+
+    def _check_success(self) -> tuple[bool, dict[str, Any]]:
+        if self.step_count < self.cue_steps:
+            return False, {"cue_active": True}
+        swap_in_progress = bool(self.swap_triggered and not self.swap_done)
+        odd_idx = self._slot_colors.index(self.odd_color)
+        # Only check wrong-cup disturbance when the odd cup is a free dynamic body (never during kinematic swap)
+        if (not swap_in_progress) and self._is_cup_uncovered(odd_idx):
+            self.wrong_cup_opened = True
+        pair_idxs = [i for i in range(3) if self._slot_colors[i] == self.pair_color]
+        opened_pairs = [i for i in pair_idxs if self._is_cup_uncovered(i)]
+        ok = bool(self.swap_done and len(opened_pairs) == 2 and not self.wrong_cup_opened)
+        return ok, {
+            "pair_color": self.pair_color,
+            "odd_color": self.odd_color,
+            "init_slot_colors": list(self._slot_colors),
+            "cup_current_slot": list(self._cup_current_slot),
+            "swap_triggered": self.swap_triggered,
+            "swap_done": self.swap_done,
+            "opened_pairs": opened_pairs,
+            "wrong_cup_opened": self.wrong_cup_opened,
+        }

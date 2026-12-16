@@ -742,3 +742,72 @@ def extract_working_memory_vlm(
                     f"(Original request: {instruction})"
                 )
     return wm
+
+
+def _active_zone_x_bounds(active_zone: str, width: int) -> tuple[int, int]:
+    """Pixel x-range [x0, x1) corresponding to the robot's actively manipulated workspace zone."""
+    z = active_zone.lower().strip()
+    if z == "right":
+        return 0, int(0.35 * width)
+    if z == "middle":
+        return int(0.35 * width), int(0.65 * width)
+    if z == "left":
+        return int(0.65 * width), width
+    return 0, 0
+
+
+def mask_active_zone_frames(frames_rgb: list[np.ndarray], active_zone: str) -> list[np.ndarray]:
+    """Freeze pixels inside the actively manipulated zone to frame-0 background.
+
+    This is a task-agnostic geometric filter: any robot knows which workspace zone its own arm is
+    operating in, so excluding that ROI isolates unexpected external motion elsewhere on the table.
+    """
+    if not frames_rgb:
+        return []
+    ref = frames_rgb[0]
+    _, w = ref.shape[:2]
+    x0, x1 = _active_zone_x_bounds(active_zone, w)
+    if x1 <= x0:
+        return [im.copy() for im in frames_rgb]
+    out: list[np.ndarray] = []
+    for im in frames_rgb:
+        cp = im.copy()
+        cp[:, x0:x1] = ref[:, x0:x1]
+        out.append(cp)
+    return out
+
+
+def detect_external_motion(
+    frames_rgb: list[np.ndarray],
+    active_zone: str,
+    min_patch_diff: float = 2.4,
+    min_active_frames: int = 6,
+) -> bool:
+    """Task-agnostic detector for unexpected external motion outside the robot's active zone.
+
+    Uses Gaussian-smoothed tabletop ROI patch differencing on active-zone-masked frames so static
+    tasks incur zero false triggers while any mid-episode slide, knock, or swap triggers tracking.
+    """
+    if len(frames_rgb) < 8:
+        return False
+    masked = mask_active_zone_frames(frames_rgb, active_zone)
+    rois = [VisualKeyframeMemory._extract_roi(im) for im in masked]
+    moving = 0
+    for i in range(1, len(rois)):
+        if VisualKeyframeMemory._max_patch_diff(rois[i - 1], rois[i]) >= min_patch_diff:
+            moving += 1
+            if moving >= min_active_frames:
+                return True
+    return False
+
+
+def track_mid_episode_motion(
+    frames_rgb: list[np.ndarray],
+    tracked_coords_1000: dict[str, list[int]],
+    active_zone: str,
+) -> dict[str, list[int]]:
+    """Run general occlusion-aware MOT (`track_objects_mot`) on non-active tabletop regions."""
+    if not frames_rgb or not tracked_coords_1000:
+        return {k: list(v) for k, v in tracked_coords_1000.items()}
+    masked = mask_active_zone_frames(frames_rgb, active_zone)
+    return track_objects_mot(masked, tracked_coords_1000)

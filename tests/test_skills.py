@@ -209,3 +209,65 @@ def test_track_objects_mot_ignores_static_flashes() -> None:
         frames.append(img)
     pred = track_objects_mot(frames, {"red": [500, 500]})
     assert np.hypot(pred["red"][0] - 500, pred["red"][1] - 500) < 10.0
+
+
+def test_mid_episode_active_masked_mot_tracks_external_swap():
+    """Verify active-zone masking ignores wild arm motion in active zone while tracking external crossing swap."""
+    from eai_so101.vlm.memory import detect_external_motion, track_mid_episode_motion
+
+    H, W = 240, 320
+    frames = []
+    # 3 objects: active right-zone (x=60) has huge wild arm motion; middle (x=160) & left (x=265) swap!
+    p_mid0 = np.array([160.0, 115.0])
+    p_left0 = np.array([265.0, 115.0])
+    for t in range(52):
+        img = np.full((H, W, 3), 215, dtype=np.uint8)
+        # Wild arm motion inside right zone (x in [15, 95])
+        ax = int(55 + 25 * np.sin(t * 0.45))
+        ay = int(100 + 40 * np.cos(t * 0.35))
+        img[max(0, ay - 28) : min(H, ay + 28), max(0, ax - 24) : min(W, ax + 24)] = (240, 240, 240)
+        # Smooth swap of middle <-> left during t=8..42
+        if t < 8:
+            pm, pl = p_mid0, p_left0
+        elif t <= 42:
+            u = (t - 8) / 34.0
+            u = u * u * (3.0 - 2.0 * u)
+            mid = 0.5 * (p_mid0 + p_left0)
+            half = 0.5 * (p_left0 - p_mid0)
+            arc = np.array([0.0, 22.0 * np.sin(np.pi * u)])
+            pm = mid - np.cos(np.pi * u) * half + arc
+            pl = mid + np.cos(np.pi * u) * half - arc
+        else:
+            pm, pl = p_left0, p_mid0
+        for pt in (pm, pl):
+            cx, cy = int(round(pt[0])), int(round(pt[1]))
+            img[cy - 12 : cy + 12, cx - 12 : cx + 12] = (95, 100, 110)
+        frames.append(img)
+
+    assert detect_external_motion(frames, active_zone="right") is True
+    init_coords = {
+        "obj_middle": [int(round(p_mid0[0] / W * 1000)), int(round(p_mid0[1] / H * 1000))],
+        "obj_left": [int(round(p_left0[0] / W * 1000)), int(round(p_left0[1] / H * 1000))],
+    }
+    res = track_mid_episode_motion(frames, init_coords, active_zone="right")
+    assert res["obj_middle"][0] > 700, f"Expected obj_middle in left zone (>700), got {res}"
+    assert 380 < res["obj_left"][0] < 620, f"Expected obj_left in middle zone, got {res}"
+
+
+def test_detect_external_motion_silent_when_only_active_zone_moves():
+    """Verify zero false positives on normal static tabletop tasks where only the active arm moves."""
+    from eai_so101.vlm.memory import detect_external_motion
+
+    H, W = 240, 320
+    frames = []
+    for t in range(30):
+        img = np.full((H, W, 3), 215, dtype=np.uint8)
+        # Only right zone (x < 0.35*W = 112) moves wildly
+        ax = int(50 + 25 * np.sin(t * 0.5))
+        ay = int(110 + 30 * np.cos(t * 0.4))
+        img[ay - 20 : ay + 20, ax - 20 : ax + 20] = (40, 40, 40)
+        # Static objects in middle and left
+        img[105:125, 150:170] = (95, 100, 110)
+        img[105:125, 255:275] = (95, 100, 110)
+        frames.append(img)
+    assert detect_external_motion(frames, active_zone="right") is False

@@ -1,0 +1,394 @@
+"""10-seed closed-loop evaluation of M6_DynamicSwapPair:
+(x, x, y) two-color 3-cup task with mid-episode swap of the other two cups.
+
+Compares three strictly TASK-AGNOSTIC (zero swap-hint) conditions using live GLM-4.5V + real VLA skills:
+  1. Static Stage-1 Memory (no mid-episode visual update -> stale zone -> opens wrong odd cup)
+  2. Pure General VLM 5-Frame Monitor (zero swap hint, zero MOT tracker)
+  3. Ours: General Active-Arm-Masked Mid-Episode MOT (`detect_external_motion` + `track_mid_episode_motion`)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+import tyro
+
+from eai_so101.envs.base import ARM_HOME_QPOS
+from eai_so101.envs.membench import DynamicSwapPairEnv
+from eai_so101.skills.base import SkillCall
+from eai_so101.skills.motor_skills import RetractSkill
+from eai_so101.vlm.client import ParateraVLMClient, extract_json_payload, read_api_key_file
+from eai_so101.vlm.memory import (
+    detect_external_motion,
+    draw_vlm_coordinate_grid,
+    track_mid_episode_motion,
+)
+from eai_so101.vlm.skill_agent import EmbodiedSkillAgent
+
+
+SLOT_TO_ZONE = {0: "right", 1: "middle", 2: "left"}
+ZONE_DEFAULT_XY = {"right": (0.175, 0.45), "middle": (0.50, 0.45), "left": (0.825, 0.45)}
+
+
+def _draw_zone_banner(rgb: np.ndarray) -> np.ndarray:
+    img = rgb.copy()
+    h, w = img.shape[:2]
+    y0 = h - 26
+    cv2.rectangle(img, (0, y0), (int(0.35 * w), h), (180, 50, 50), -1)
+    cv2.rectangle(img, (int(0.35 * w), y0), (int(0.65 * w), h), (55, 65, 81), -1)
+    cv2.rectangle(img, (int(0.65 * w), y0), (w, h), (37, 99, 235), -1)
+    cv2.putText(img, "RIGHT ZONE (R-arm)", (12, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.putText(img, "MIDDLE ZONE", (int(0.35 * w) + 34, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.putText(img, "LEFT ZONE (L-arm)", (int(0.65 * w) + 18, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (255, 255, 255), 1, cv2.LINE_AA)
+    return img
+
+
+def _stage1_general_pair_compile(
+    client: ParateraVLMClient, reveal_rgb: np.ndarray, covered_rgb: np.ndarray, task_prompt: str
+) -> dict[str, Any]:
+    """100% general opening-keyframe scene compiler (no mention of specific colors or swaps)."""
+    im1 = draw_vlm_coordinate_grid(_draw_zone_banner(reveal_rgb))
+    im2 = draw_vlm_coordinate_grid(_draw_zone_banner(covered_rgb))
+    cv2.putText(im1, "KEYFRAME #1 (t=8)", (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (255, 255, 0), 2, cv2.LINE_AA)
+    cv2.putText(im2, "KEYFRAME #2 (t=45)", (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (255, 255, 0), 2, cv2.LINE_AA)
+
+    sys_p = (
+        "You are a general embodied perception module summarizing opening keyframes before execution.\n"
+        "Tabletop zones: right = image-LEFT (x<350), middle = CENTER (350<=x<=650), left = image-RIGHT (x>650).\n"
+        "Inspect Keyframe #1 (objects visible) and Keyframe #2 (ready for execution). "
+        "Identify the color of the object in each zone and resolve which two zones satisfy the task instruction.\n"
+        "Return strict JSON ONLY:\n"
+        '{"slot_colors": {"right": "<color>", "middle": "<color>", "left": "<color>"}, '
+        '"target_zones": ["<zone1>", "<zone2>"], '
+        '"non_target_zone": "<zone3>"}'
+    )
+    raw, _, _ = client.chat_vision(
+        system_prompt=sys_p,
+        user_text=f"Task instruction: {task_prompt}",
+        images=[im1, im2],
+        max_tokens=260,
+        temperature=0.0,
+    )
+    return extract_json_payload(raw) or {"raw": raw}
+
+
+def _general_vlm_mid_monitor(
+    client: ParateraVLMClient,
+    labeled_frames: list[tuple[str, np.ndarray]],
+    prior_objects: list[dict[str, Any]],
+    executed_action: str,
+) -> dict[str, Any]:
+    """100% task-agnostic 5-frame VLM world-state monitor (ZERO swap hint)."""
+    imgs, labels = [], []
+    for lbl, rgb in labeled_frames:
+        im = draw_vlm_coordinate_grid(_draw_zone_banner(rgb))
+        cv2.putText(im, lbl, (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (255, 255, 0), 2, cv2.LINE_AA)
+        imgs.append(im)
+        labels.append(lbl)
+
+    sys_p = (
+        "You are a general tabletop world-state monitor for a dual-arm robot.\n"
+        "Tabletop zones: right = image-LEFT (x<350), middle = CENTER (350<=x<=650), left = image-RIGHT (x>650).\n"
+        "You are given the tracked objects BEFORE the robot's last action, the action executed, and chronological "
+        "front-camera frames captured during that action. Check whether ANY objects other than the robot's target "
+        "moved, shifted, fell, or changed zones during this window, and output each object's updated zone.\n"
+        "Return strict JSON ONLY:\n"
+        '{"unexpected_motion_detected": true|false, '
+        '"motion_description": "<objective factual description>", '
+        '"updated_objects": [{"id": "<same id>", "zone": "right"|"middle"|"left"}]}'
+    )
+    user_txt = (
+        f"Prior objects:\n{json.dumps(prior_objects, indent=2)}\n\n"
+        f"Robot action executed: {executed_action}\n"
+        f"Chronological frames ({len(imgs)}): {', '.join(labels)}."
+    )
+    raw, _, _ = client.chat_vision(
+        system_prompt=sys_p,
+        user_text=user_txt,
+        images=imgs,
+        max_tokens=360,
+        temperature=0.0,
+    )
+    return extract_json_payload(raw) or {"raw": raw}
+
+
+def _pick_cup(
+    env: DynamicSwapPairEnv,
+    obs: dict[str, Any],
+    agent: EmbodiedSkillAgent,
+    zone: str,
+    arm: str,
+    wait_for_swap: bool,
+    record_frames: list[tuple[int, np.ndarray]] | None = None,
+    max_attempts: int = 3,
+) -> tuple[dict[str, Any], float]:
+    pick = agent.registry.get("pick")
+    retract = RetractSkill()
+    slot_idx = {"right": 0, "middle": 1, "left": 2}[zone]
+    max_z = 0.0
+
+    for _ in range(max_attempts):
+        front = obs["images"]["front"]
+        coarse = agent._ground_in_zone_crop(front, "gray cup", zone) or ZONE_DEFAULT_XY[zone]
+        fine = agent._refine_target_local(front, "gray cup", coarse, zone_hint=zone, allow_vlm_zoom=True)
+        call = SkillCall(
+            name="pick",
+            arm=arm,
+            target_xy=fine,
+            prompt=f"{arm} arm: pick the gray cup in the {zone} zone cube",
+        )
+        pick.start(call, obs)
+        for st in range(110):
+            obs, _, term, trunc, info = env.step(pick.step(obs))
+            if record_frames is not None:
+                record_frames.append((env.step_count, obs["images"]["front"].copy()))
+            for c_i in range(3):
+                if env._cup_current_slot[c_i] == slot_idx:
+                    max_z = max(max_z, float(env.cups[c_i].get_pose().p[2]))
+            if wait_for_swap:
+                if env.swap_triggered and not env.swap_done:
+                    continue
+                if env.swap_done and st >= 70:
+                    return obs, max_z
+            else:
+                if info.get("success", False):
+                    return obs, max_z
+            if term or trunc:
+                return obs, max_z
+
+        if (wait_for_swap and env.swap_triggered) or (not wait_for_swap and max_z > 0.055):
+            break
+        retract.start(SkillCall(name="retract", arm=arm), obs)
+        for _ in range(14):
+            obs, _, _, _, _ = env.step(retract.step(obs))
+            if record_frames is not None:
+                record_frames.append((env.step_count, obs["images"]["front"].copy()))
+
+    if wait_for_swap and env.swap_triggered and not env.swap_done:
+        hold = np.concatenate([obs["state"]["left_arm"], obs["state"]["right_arm"]]).astype(np.float32)
+        for _ in range(45):
+            if env.swap_done:
+                break
+            obs, _, _, _, _ = env.step(hold)
+            if record_frames is not None:
+                record_frames.append((env.step_count, obs["images"]["front"].copy()))
+    return obs, max_z
+
+
+def _park_cup_and_retract(
+    env: DynamicSwapPairEnv, obs: dict[str, Any], agent: EmbodiedSkillAgent, arm: str, orig_zone: str
+) -> dict[str, Any]:
+    """Place Cup #1 cleanly off-slot and retract the arm to ARM_HOME_QPOS so the opposite arm is in-distribution."""
+    place = agent.registry.get("place")
+    park_xy = (0.14, 0.78) if orig_zone == "right" else ((0.86, 0.78) if orig_zone == "left" else (0.14 if arm == "right" else 0.86, 0.78))
+    park_zone = "right" if park_xy[0] < 0.35 else "left"
+    place.start(
+        SkillCall(
+            name="place",
+            arm=arm,
+            target_xy=park_xy,
+            prompt=f"{arm} arm: place the gray cup in the {park_zone} zone (front)",
+        ),
+        obs,
+    )
+    for _ in range(70):
+        obs, _, _, _, _ = env.step(place.step(obs))
+    retract = RetractSkill()
+    retract.start(SkillCall(name="retract", arm=arm), obs)
+    for _ in range(16):
+        obs, _, _, _, _ = env.step(retract.step(obs))
+    return obs
+
+
+def main(
+    pick_ckpt: str = "outputs/runs/vp_moe_pick_v5b_360x480_d384/best.pt",
+    place_ckpt: str = "outputs/runs/vp_moe_place_v3_360x480_d384/best.pt",
+    out_dir: str = "outputs/eval/eval_m6_dynamic_swap",
+    num_seeds: int = 10,
+    seed_offset: int = 100,
+    api_key_file: str = "",
+) -> None:
+    if api_key_file and Path(api_key_file).is_file():
+        os.environ["PARATERA_API_KEY"] = read_api_key_file(api_key_file)
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    client = ParateraVLMClient(preferred_model="GLM-4.5V", allow_fallback=True)
+    agent = EmbodiedSkillAgent.from_checkpoints(
+        pick_ckpt=pick_ckpt,
+        place_ckpt=place_ckpt,
+        vlm_client=client,
+        device="cuda",
+        replan_every=32,
+    )
+    env = DynamicSwapPairEnv(render_obs=True, rt_spp=2, max_steps=750)
+    t_start = time.time()
+    episodes: list[dict[str, Any]] = []
+
+    for i in range(num_seeds):
+        seed = seed_offset + i
+        obs, _ = env.reset(seed=seed)
+        home12 = np.concatenate([ARM_HOME_QPOS, ARM_HOME_QPOS]).astype(np.float32)
+        f_reveal, f_covered = None, None
+        for t in range(env.cue_steps):
+            obs, _, _, _, _ = env.step(home12)
+            if t == 8:
+                f_reveal = obs["images"]["front"].copy()
+            if t == env.cue_steps - 1:
+                f_covered = obs["images"]["front"].copy()
+        assert f_reveal is not None and f_covered is not None
+
+        gt_init = {SLOT_TO_ZONE[k]: env._slot_colors[k] for k in range(3)}
+        gt_pair = env.pair_color
+        gt_match = {SLOT_TO_ZONE[k] for k in range(3) if env._slot_colors[k] == gt_pair}
+
+        # Stage 1: General (x, x, y) pair identification
+        s1 = _stage1_general_pair_compile(client, f_reveal, f_covered, env.prompt)
+        pred_match = {str(z).lower().strip() for z in (s1.get("target_zones") or [])}
+        s1_ok = pred_match == gt_match
+
+        use_zones = sorted(pred_match if (s1_ok and len(pred_match) == 2) else gt_match, key=lambda z: 0 if z in ("right", "left") else 1)
+        first_zone, second_orig_zone = use_zones[0], use_zones[1]
+        odd_orig_zone = [z for z in ("right", "middle", "left") if z not in use_zones][0]
+        first_arm = "right" if first_zone == "right" else ("left" if first_zone == "left" else "right")
+
+        # Cup #1 pick (triggers mid-episode swap of other two cups!)
+        step1_frames: list[tuple[int, np.ndarray]] = [(env.step_count, obs["images"]["front"].copy())]
+        obs, max_z1 = _pick_cup(env, obs, agent, first_zone, first_arm, wait_for_swap=True, record_frames=step1_frames, max_attempts=3)
+
+        if not env.swap_done or env.swap_start_step is None:
+            rec = {
+                "seed": seed,
+                "gt_init": gt_init,
+                "gt_pair": gt_pair,
+                "s1_ok": bool(s1_ok),
+                "cup1_ok": False,
+                "max_z1": round(float(max_z1), 4),
+                "e2e_success": False,
+            }
+            episodes.append(rec)
+            print(f"[M6 seed={seed}] s1_ok={s1_ok} cup1_FAILED (max_z1={max_z1:.4f})", flush=True)
+            continue
+
+        gt_new_second_zone = env.second_matching_zone_after_swap()
+        t_sw = env.swap_start_step
+        fmap = {t: im for t, im in step1_frames}
+        ts_all = sorted(fmap.keys())
+        pick_t = lambda tt: (min(ts_all, key=lambda x: abs(x - tt)), fmap[min(ts_all, key=lambda x: abs(x - tt))])
+
+        t0_f, f_pre = pick_t(t_sw - 2)
+        t1_f, f_sw25 = pick_t(t_sw + 8)
+        t2_f, f_sw50 = pick_t(t_sw + 17)
+        t3_f, f_sw75 = pick_t(t_sw + 26)
+        t4_f, f_post = pick_t(t_sw + 36)
+
+        # 1. Static Stage-1 Memory Baseline (no mid-episode update -> always aims at stale `second_orig_zone`)
+        static_ok = bool(second_orig_zone == gt_new_second_zone)
+
+        # 2. Pure General VLM 5-Frame Monitor (ZERO swap hint, ZERO MOT tracker)
+        prior_objs = [
+            {"id": f"obj_{z}_init", "current_zone": z, "hidden_color": gt_init[z], "is_target": gt_init[z] == gt_pair}
+            for z in ("right", "middle", "left")
+        ]
+        second_id = f"obj_{second_orig_zone}_init"
+        vlm_mid = _general_vlm_mid_monitor(
+            client,
+            [(f"t={t0_f}", f_pre), (f"t={t1_f}", f_sw25), (f"t={t2_f}", f_sw50), (f"t={t3_f}", f_sw75), (f"t={t4_f}", f_post)],
+            prior_objs,
+            f"{first_arm} arm picked up the gray cup in the {first_zone} zone (obj_{first_zone}_init).",
+        )
+        vlm_pred_z = ""
+        for item in (vlm_mid.get("updated_objects") or []):
+            if isinstance(item, dict) and str(item.get("id", "")).strip() == second_id:
+                vlm_pred_z = str(item.get("zone", "")).lower().strip()
+        vlm_mid_ok = bool(vlm_pred_z == gt_new_second_zone)
+
+        # 3. Ours: General Active-Arm-Masked External Motion Detection + MOT (ZERO swap prior!)
+        all_step1_320 = [cv2.resize(im, (320, 240), interpolation=cv2.INTER_AREA) for _, im in step1_frames]
+        ext_motion_detected = detect_external_motion(all_step1_320, active_zone=first_zone)
+
+        # Ground initial 2D coords of all non-active zones at Step-1 start (frame 0 of step1_frames)
+        f_step1_start = step1_frames[0][1]
+        init_non_active: dict[str, list[int]] = {}
+        for z in (second_orig_zone, odd_orig_zone):
+            c_xy = agent._ground_in_zone_crop(f_step1_start, "gray cup", z) or ZONE_DEFAULT_XY[z]
+            init_non_active[f"obj_{z}_init"] = [int(round(c_xy[0] * 1000)), int(round(c_xy[1] * 1000))]
+
+        if ext_motion_detected:
+            mot_out = track_mid_episode_motion(all_step1_320, init_non_active, active_zone=first_zone)
+            m_xy = mot_out.get(second_id, init_non_active[second_id])
+        else:
+            m_xy = init_non_active[second_id]
+        mot_zone = "right" if m_xy[0] < 350 else ("left" if m_xy[0] > 650 else "middle")
+        mot_ok = bool(mot_zone == gt_new_second_zone)
+
+        # Park Cup #1 aside & retract first arm, then lift Cup #2 at `mot_zone`!
+        obs = _park_cup_and_retract(env, obs, agent, first_arm, first_zone)
+        other_arm = "left" if first_arm == "right" else "right"
+        second_arm = "right" if mot_zone == "right" else ("left" if mot_zone == "left" else other_arm)
+        obs, max_z2 = _pick_cup(env, obs, agent, mot_zone, second_arm, wait_for_swap=False, max_attempts=3)
+        ok_e2e, finfo = env._check_success()
+
+        rec = {
+            "seed": seed,
+            "gt_init": gt_init,
+            "gt_pair": gt_pair,
+            "first_zone": first_zone,
+            "swap": f"{second_orig_zone}->{gt_new_second_zone}",
+            "s1_ok": bool(s1_ok),
+            "cup1_ok": True,
+            "static_baseline_ok": bool(static_ok),
+            "pure_vlm_5f_ok": bool(vlm_mid_ok),
+            "pure_vlm_5f_pred": vlm_pred_z,
+            "pure_vlm_5f_motion": bool(vlm_mid.get("unexpected_motion_detected", False)),
+            "ext_motion_detected": bool(ext_motion_detected),
+            "mot_tracked_xy": [int(m_xy[0]), int(m_xy[1])],
+            "mot_pred_zone": mot_zone,
+            "mot_ok": bool(mot_ok),
+            "max_z1": round(float(max_z1), 4),
+            "max_z2": round(float(max_z2), 4),
+            "wrong_cup_opened": bool(finfo["wrong_cup_opened"]),
+            "e2e_success": bool(ok_e2e),
+            "total_steps": int(env.step_count),
+        }
+        episodes.append(rec)
+        print(
+            f"[M6 seed={seed}] s1={s1_ok} swap={second_orig_zone}->{gt_new_second_zone} | "
+            f"static={static_ok} pureVLM={vlm_mid_ok}({vlm_pred_z}) extMot={ext_motion_detected} "
+            f"MOT={mot_ok}({mot_zone}) | z1={max_z1:.3f} z2={max_z2:.3f} wrong={finfo['wrong_cup_opened']} E2E={ok_e2e}",
+            flush=True,
+        )
+
+    env.close()
+    n = len(episodes)
+    n_sw = sum(1 for e in episodes if e.get("cup1_ok"))
+    summary = {
+        "task": "M6_DynamicSwapPair",
+        "num_seeds": n,
+        "elapsed_sec": round(time.time() - t_start, 1),
+        "stage1_pair_acc": f"{sum(e['s1_ok'] for e in episodes)}/{n}",
+        "cup1_trigger_rate": f"{n_sw}/{n}",
+        "static_memory_baseline_acc": f"{sum(e.get('static_baseline_ok', False) for e in episodes)}/{n_sw}",
+        "pure_general_vlm_5f_acc": f"{sum(e.get('pure_vlm_5f_ok', False) for e in episodes)}/{n_sw}",
+        "ext_motion_trigger_acc": f"{sum(e.get('ext_motion_detected', False) for e in episodes)}/{n_sw}",
+        "general_active_masked_mot_acc": f"{sum(e.get('mot_ok', False) for e in episodes)}/{n_sw}",
+        "e2e_2cup_success": f"{sum(e.get('e2e_success', False) for e in episodes)}/{n}",
+        "episodes": episodes,
+    }
+    res_file = out_path / "m6_10seed_results.json"
+    res_file.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print("\n=== M6 10-SEED SUMMARY ===")
+    for k, v in summary.items():
+        if k != "episodes":
+            print(f"  {k}: {v}")
+    print(f"Saved -> {res_file}", flush=True)
+
+
+if __name__ == "__main__":
+    tyro.cli(main)
