@@ -60,6 +60,12 @@ def _evaluate_episode_replay(
         if terminated:
             ever_success = True
 
+    # Allow 20 ticks (~0.67 s) at the final pose for released cubes to settle and pass stability count
+    for _ in range(20):
+        _, _, terminated, _, info = env.step_real_norm(cmd)
+        if terminated:
+            ever_success = True
+
     end_red = env.get_cube_pose("red_cube")[0]
     res: dict[str, Any] = {
         "episode": ep_path.name,

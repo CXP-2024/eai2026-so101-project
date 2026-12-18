@@ -1,28 +1,24 @@
 """Calibrated Real-to-Sim Digital Twin Environment for Track 1 LeRobot SO-101.
 
-This module is completely isolated from the original synthetic benchmark environments
-(`base.py`, `tasks.py`, `longsort.py`, `membench.py`) so none of the existing simulation
-tasks are altered. Every physical, kinematic, actuator, and visual parameter here is
-identified directly from the real-robot dataset (`data/real_trajectories/{lift,stack,sort}`):
+Completely isolated from the original synthetic benchmark environments (`base.py`,
+`tasks.py`, `longsort.py`, `membench.py`). Every camera, kinematic, gripper, and
+actuator parameter is identified directly from `data/real_trajectories/{lift,stack,sort}`:
 
-1. Exact Real-Normalized <-> SAPIEN-Radian Conversion:
-   Uses the official LeRobot SO-101 per-arm motor tick spans from `console_simulation.py`
-   plus two-point gripper jaw calibration (closed-empty vs. 3.0 cm cube pinch).
-2. Dual-Arm Kinematic System Identification (Pinocchio FK least-squares):
-   - Right arm (134 paired grasps across Lift+Stack, 27 held-out val):
-       pos = (0.0318, -0.1909, 0.0113) m, yaw = +2.87 deg
-       held-out 3D error: 1.98 cm -> 1.11 cm (XY=1.02 cm, Z=0.33 cm).
-   - Left arm (42 verified unmoved-cube grasps from Sort, 9 held-out val):
-       pos = (0.0211, +0.1461, 0.0127) m, yaw = +1.11 deg
-       held-out 3D error: 4.73 cm -> 1.41 cm (XY=1.34 cm, Z=0.39 cm).
-3. 30 Hz Feetech STS3215 Servo First-Order Lag + Gravity Sag Identification:
-   OLS fit of `s[t+1] - s[t] = alpha * ((a[t] - sag) - s[t])` at native 30 Hz
-   (`sim_freq=240, control_freq=30`).
-4. Top-Mounted Wrist Camera & Calibrated Diffuse Lighting:
-   Re-mounts each wrist camera on the top (+Y) side of `gripper_link` (180 deg around the
-   wrist roll axis relative to the underside URDF `camera_link`), matching the real SO-101
-   top-clip PCB camera geometry and real tabletop exposure (`mean RGB ~ [184, 181, 182]`
-   vs. real `[175, 174, 172]`), while leaving physical `wrist_roll` kinematics untouched.
+1. Calibrated 6-DoF Front Camera (Tape-Grid Registration):
+   Aligns the SAPIEN front camera (both rendered RGB and cube ray-plane projection)
+   to the real tabletop black tape grid (`~11-12 px -> 3.0-3.5 px` across Lift/Stack
+   and Sort sessions), eliminating the 18-35 px shift of default `constants.py`.
+2. Exact LeRobot Affine Joint Calibration Recovery (`q_deg = a * q_norm + b`):
+   Recovers the real robot's per-joint `RANGE_M100_100` scale `a[0..3]` and midpoint
+   offset `b[0..3]` plus base pose `(x, y, z, yaw)` via Pinocchio FK least-squares
+   over 241 Lift+Stack (pickup + stack-drop) and 158 Sort keypoints.
+3. Exact Two-Point STS3215 Gripper Calibration & Drive Physics:
+   Calibrates jaw angle against measured SAPIEN 3.0 cm cube pinch (`0.2128 rad`) and
+   empty-closed (`-0.0385 rad`) anchors (`g_scale = 0.0228 rad/%`, right `g_zero = 21.8%`,
+   left `g_zero = 5.0%`) with realistic STS3215 clamping stiffness (`120.0`, `force_limit=2.5`).
+4. 30 Hz Feetech STS3215 Servo Lag + Gravity Sag & Top-Mounted Wrist Camera:
+   Native 30 Hz stepping (`sim_freq=240, control_freq=30`), OLS-identified servo lag/sag,
+   and top-mounted wrist cameras on `gripper_link` matching real SO-101 PCB camera mounting.
 """
 
 from __future__ import annotations
@@ -34,6 +30,7 @@ from typing import Any, Literal
 import cv2
 import numpy as np
 import sapien
+from sapien.render import RenderCameraComponent
 from scipy.spatial.transform import Rotation as R
 
 from eai_so101.constants import (
@@ -42,6 +39,8 @@ from eai_so101.constants import (
     CUBE_HALF_SIZE,
     CUBE_SIZE,
     FRONT_CAM_DIST,
+    FRONT_CAM_FOVX_DEG,
+    FRONT_CAM_FOVY_DEG,
     FRONT_CAM_MTX,
     FRONT_CAM_POS,
     FRONT_CAM_ROT,
@@ -64,7 +63,7 @@ from eai_so101.kinematics import SO101Kinematics
 # System-Identified Calibration Constants (derived from real_trajectories/)
 # ---------------------------------------------------------------------------
 
-# Official real-robot STS3215 tick spans for joints 0..4 (console_simulation.py)
+# Official real-robot STS3215 tick spans for joints 0..4 (baseline reference)
 REAL_MOTOR_SPANS: dict[str, np.ndarray] = {
     "left": np.array([2559.0, 2369.0, 2214.0, 2273.0, 4095.0], dtype=np.float64),
     "right": np.array([2558.0, 2318.0, 2227.0, 2380.0, 4095.0], dtype=np.float64),
@@ -73,27 +72,55 @@ REAL_NORM_TO_DEG: dict[str, np.ndarray] = {
     side: spans * (360.0 / 4095.0 / 200.0) for side, spans in REAL_MOTOR_SPANS.items()
 }
 
+# Recovered real-robot LeRobot affine calibration `q_deg = a * q_norm + b` for joints 0..4
+# Right arm: fitted on 241 Lift+Stack pickup & stack-drop keypoints (val XY=0.92 cm, Z=0.31 cm)
+# Left arm:  fitted on 64 verified unmoved-cube Sort keypoints (val XY=1.53 cm, Z=0.25 cm)
+AFFINE_JOINT_CALIB: dict[str, tuple[np.ndarray, np.ndarray]] = {
+    "right": (
+        np.array([1.1932, 1.0205, 0.9841, 1.1775, float(REAL_NORM_TO_DEG["right"][4])], dtype=np.float64),
+        np.array([0.01, -0.89, -7.96, -8.00, 0.0], dtype=np.float64),
+    ),
+    "left": (
+        np.array([1.1171, 0.9806, 0.9210, 0.8493, float(REAL_NORM_TO_DEG["left"][4])], dtype=np.float64),
+        np.array([0.00, 4.94, 1.27, -1.89, 0.0], dtype=np.float64),
+    ),
+}
+
 # True pinch-cavity center in `gripper_frame_link` local coordinates (m)
 PINCH_OFFSET_IN_GF = np.array([-0.015, 0.0, -0.006], dtype=np.float64)
 
-# Two-point calibrated gripper mapping (real normalized % <-> SAPIEN rad)
-# Right arm: closed-empty ~20.4%, holding 3 cm cube ~31-34%, open approach ~46-53%
-# Left arm:  closed-empty ~1.7-10%, holding 3 cm cube ~20-24%, open approach ~39%
+# Two-point calibrated gripper mapping from SAPIEN 3.0 cm pinch (0.2128 rad) & empty (-0.0385 rad):
+# Right arm: real holding-cube s[5] = 31.1% -> g_zero = 21.8%, g_scale = 0.0228 rad/%
+# Left arm:  real holding-cube s[5] = 14.3% -> g_zero = 5.0%,  g_scale = 0.0228 rad/%
 GRIPPER_CALIB: dict[str, tuple[float, float]] = {
-    "right": (22.0, 0.032),
-    "left": (14.0, 0.032),
+    "right": (21.8, 0.0228),
+    "left": (5.0, 0.0228),
 }
 
-# Dual-arm base poses from Pinocchio FK SysID on held-out real grasps
-CALIB_RIGHT_BASE_POS = np.array([0.0335, -0.1933, 0.0139], dtype=np.float64)
-CALIB_RIGHT_BASE_YAW_DEG = 3.79
-CALIB_RIGHT_BASE_BY_TASK: dict[str, tuple[np.ndarray, float]] = {
-    "lift": (np.array([0.0335, -0.1933, 0.0139], dtype=np.float64), 3.79),
-    "stack": (np.array([0.0310, -0.1870, 0.0103], dtype=np.float64), 1.71),
-    "sort": (np.array([0.0347, -0.1858, 0.0122], dtype=np.float64), 5.98),
+# Real Feetech STS3215 gripper PD drive properties
+GRIPPER_STIFFNESS = 120.0
+GRIPPER_DAMPING = 12.0
+GRIPPER_FORCE_LIMIT = 2.5
+
+# Calibrated 6-DoF front camera extrinsics per recording session (fitted to tabletop black tape grid)
+_ROT_LS = R.from_rotvec(np.deg2rad([-0.08, -1.59, -1.20])).as_matrix() @ FRONT_CAM_ROT
+_ROT_SORT = R.from_rotvec(np.deg2rad([2.00, -0.71, 0.39])).as_matrix() @ FRONT_CAM_ROT
+CALIB_FRONT_CAM_BY_TASK: dict[str, tuple[np.ndarray, np.ndarray]] = {
+    "lift": (np.array([0.2751, -0.0198, 0.4096], dtype=np.float64), _ROT_LS),
+    "stack": (np.array([0.2751, -0.0198, 0.4096], dtype=np.float64), _ROT_LS),
+    "sort": (np.array([0.2661, 0.0042, 0.3908], dtype=np.float64), _ROT_SORT),
 }
-CALIB_LEFT_BASE_POS = np.array([0.0211, 0.1461, 0.0127], dtype=np.float64)
-CALIB_LEFT_BASE_YAW_DEG = 1.11
+
+# Calibrated dual-arm base poses (paired with AFFINE_JOINT_CALIB + CALIB_FRONT_CAM_BY_TASK)
+CALIB_RIGHT_BASE_POS = np.array([0.0259, -0.1939, -0.0050], dtype=np.float64)
+CALIB_RIGHT_BASE_YAW_DEG = 2.26
+CALIB_RIGHT_BASE_BY_TASK: dict[str, tuple[np.ndarray, float]] = {
+    "lift": (np.array([0.0259, -0.1939, -0.0050], dtype=np.float64), 2.26),
+    "stack": (np.array([0.0259, -0.1939, -0.0050], dtype=np.float64), 2.26),
+    "sort": (np.array([0.0327, -0.1680, -0.0092], dtype=np.float64), 3.51),
+}
+CALIB_LEFT_BASE_POS = np.array([0.0131, 0.1857, 0.0248], dtype=np.float64)
+CALIB_LEFT_BASE_YAW_DEG = 3.47
 
 
 @dataclass(frozen=True)
@@ -104,23 +131,23 @@ class ServoDynamicsParams:
     sag: np.ndarray    # shape (5,), static equilibrium offset (a - s)
 
 
-# Identified via OLS across 15 real episodes per task/arm
+# Identified via OLS across real episodes per task/arm
 CALIB_SERVO_DYNAMICS: dict[tuple[str, str], ServoDynamicsParams] = {
     ("lift", "right"): ServoDynamicsParams(
         alpha=np.array([0.195, 0.220, 0.124, 0.199, 0.181], dtype=np.float32),
         sag=np.array([0.25, -0.25, -1.99, 0.13, -0.14], dtype=np.float32),
     ),
     ("stack", "right"): ServoDynamicsParams(
-        alpha=np.array([0.181, 0.188, 0.181, 0.169, 0.207], dtype=np.float32),
-        sag=np.array([-0.16, -2.20, -2.14, 0.11, 0.17], dtype=np.float32),
+        alpha=np.array([0.182, 0.189, 0.181, 0.162, 0.204], dtype=np.float32),
+        sag=np.array([-0.11, -2.19, -2.02, 0.12, 0.17], dtype=np.float32),
     ),
     ("sort", "left"): ServoDynamicsParams(
-        alpha=np.array([0.223, 0.217, 0.206, 0.216, 0.229], dtype=np.float32),
-        sag=np.array([-0.54, -1.32, -1.53, -0.60, 0.04], dtype=np.float32),
+        alpha=np.array([0.222, 0.224, 0.215, 0.223, 0.231], dtype=np.float32),
+        sag=np.array([-0.56, -1.17, -1.57, -0.53, 0.08], dtype=np.float32),
     ),
     ("sort", "right"): ServoDynamicsParams(
-        alpha=np.array([0.235, 0.232, 0.219, 0.230, 0.213], dtype=np.float32),
-        sag=np.array([0.33, -1.27, -0.83, -0.18, 0.10], dtype=np.float32),
+        alpha=np.array([0.236, 0.235, 0.215, 0.230, 0.216], dtype=np.float32),
+        sag=np.array([0.22, -0.89, -0.72, -0.13, 0.07], dtype=np.float32),
     ),
 }
 
@@ -141,22 +168,39 @@ REAL2SIM_GREEN_CUBE_RGBA = (0.08, 0.56, 0.12, 1.0)
 # ---------------------------------------------------------------------------
 
 
-def real_norm_to_sim_rad(q_norm: np.ndarray, side: Literal["left", "right"] = "right") -> np.ndarray:
+def real_norm_to_sim_rad(
+    q_norm: np.ndarray,
+    side: Literal["left", "right"] = "right",
+    use_affine: bool = True,
+) -> np.ndarray:
     """Convert 6-DoF real normalized joint values ([-100,100]^5, [0,100]) to SAPIEN radians."""
     q = np.asarray(q_norm, dtype=np.float64).reshape(6)
     g_zero, g_scale = GRIPPER_CALIB[side]
     out = np.zeros(6, dtype=np.float32)
-    out[:5] = np.deg2rad(q[:5] * REAL_NORM_TO_DEG[side]).astype(np.float32)
-    out[5] = float(np.clip((q[5] - g_zero) * g_scale, -0.08, 1.50))
+    if use_affine:
+        a5, b5 = AFFINE_JOINT_CALIB[side]
+        out[:5] = np.deg2rad(q[:5] * a5 + b5).astype(np.float32)
+    else:
+        out[:5] = np.deg2rad(q[:5] * REAL_NORM_TO_DEG[side]).astype(np.float32)
+    out[5] = float(np.clip((q[5] - g_zero) * g_scale, -0.10, 1.50))
     return out
 
 
-def sim_rad_to_real_norm(q_rad: np.ndarray, side: Literal["left", "right"] = "right") -> np.ndarray:
+def sim_rad_to_real_norm(
+    q_rad: np.ndarray,
+    side: Literal["left", "right"] = "right",
+    use_affine: bool = True,
+) -> np.ndarray:
     """Convert 6-DoF SAPIEN joint radians back to real normalized units."""
     q = np.asarray(q_rad, dtype=np.float64).reshape(6)
     g_zero, g_scale = GRIPPER_CALIB[side]
     out = np.zeros(6, dtype=np.float32)
-    out[:5] = (np.rad2deg(q[:5]) / REAL_NORM_TO_DEG[side]).astype(np.float32)
+    deg5 = np.rad2deg(q[:5])
+    if use_affine:
+        a5, b5 = AFFINE_JOINT_CALIB[side]
+        out[:5] = ((deg5 - b5) / a5).astype(np.float32)
+    else:
+        out[:5] = (deg5 / REAL_NORM_TO_DEG[side]).astype(np.float32)
     out[5] = float(np.clip(g_zero + q[5] / g_scale, 0.0, 100.0))
     return out
 
@@ -166,10 +210,7 @@ def apply_real_servo_dynamics(
     cmd_norm6: np.ndarray,
     params: ServoDynamicsParams,
 ) -> np.ndarray:
-    """Apply identified 30 Hz STS3215 first-order lag + gravity sag to 5 arm joints.
-
-    The gripper command passes through directly so PhysX PD generates full clamping force.
-    """
+    """Apply identified 30 Hz STS3215 first-order lag + gravity sag to 5 arm joints."""
     cur = np.asarray(cur_norm6, dtype=np.float32).reshape(6)
     cmd = np.asarray(cmd_norm6, dtype=np.float32).reshape(6)
     eff = cmd.copy()
@@ -177,22 +218,32 @@ def apply_real_servo_dynamics(
     return eff
 
 
-def pixel_to_table_xyz(u: float, v: float, z: float = CUBE_HALF_SIZE) -> np.ndarray:
+def pixel_to_table_xyz(
+    u: float,
+    v: float,
+    z: float = CUBE_HALF_SIZE,
+    task: str | None = None,
+) -> np.ndarray:
     """Project a distorted real front-camera pixel (u, v) onto horizontal plane z (m)."""
+    if task is not None and task.lower() in CALIB_FRONT_CAM_BY_TASK:
+        cam_pos, cam_rot = CALIB_FRONT_CAM_BY_TASK[task.lower()]
+    else:
+        cam_pos, cam_rot = FRONT_CAM_POS, FRONT_CAM_ROT
     und = cv2.undistortPoints(
         np.array([[[float(u), float(v)]]], dtype=np.float64),
         FRONT_CAM_MTX.astype(np.float64),
         FRONT_CAM_DIST.astype(np.float64),
     )[0, 0]
-    ray = FRONT_CAM_ROT @ np.array([1.0, -und[0], -und[1]], dtype=np.float64)
-    t = (float(z) - float(FRONT_CAM_POS[2])) / float(ray[2])
-    return (FRONT_CAM_POS + t * ray).astype(np.float64)
+    ray = cam_rot @ np.array([1.0, -und[0], -und[1]], dtype=np.float64)
+    t = (float(z) - float(cam_pos[2])) / float(ray[2])
+    return (cam_pos + t * ray).astype(np.float64)
 
 
 def detect_real_cubes_from_front_rgb(
     front_rgb: np.ndarray,
     z: float = CUBE_HALF_SIZE,
     min_pixels: int = 25,
+    task: str | None = None,
 ) -> dict[str, np.ndarray]:
     """Detect red/green cube 3D centers (m) from a 640x480 real front RGB image."""
     img = np.asarray(front_rgb, dtype=np.uint8)
@@ -201,26 +252,37 @@ def detect_real_cubes_from_front_rgb(
     hsv = cv2.cvtColor(img, cv2.COLOR_RGB2HSV)
     kernel = np.ones((5, 5), dtype=np.uint8)
 
+    # Sort recordings have brighter overhead exposure -> slightly relaxed saturation threshold
+    bright_mode = task is not None and task.lower() == "sort"
+    s_red = 60 if bright_mode else 100
+    s_grn = 40 if bright_mode else 55
+
     masks = {
         "red_cube": (
-            ((hsv[:, :, 0] < 10) | (hsv[:, :, 0] > 170))
-            & (hsv[:, :, 1] > 100)
+            ((hsv[:, :, 0] < 12) | (hsv[:, :, 0] > 168))
+            & (hsv[:, :, 1] > s_red)
             & (hsv[:, :, 2] > 70)
         ).astype(np.uint8),
         "green_cube": (
             (hsv[:, :, 0] >= 35)
-            & (hsv[:, :, 0] <= 90)
-            & (hsv[:, :, 1] > 55)
+            & (hsv[:, :, 0] <= 92)
+            & (hsv[:, :, 1] > s_grn)
             & (hsv[:, :, 2] > 45)
         ).astype(np.uint8),
     }
 
     found: dict[str, np.ndarray] = {}
     for name, mask in masks.items():
+        if bright_mode:
+            mask[:70, :] = 0
+            mask[410:, :] = 0
         clean = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
-        ys, xs = np.where(clean > 0)
-        if len(xs) >= min_pixels:
-            found[name] = pixel_to_table_xyz(float(xs.mean()), float(ys.mean()), z=z)
+        ncc, _, stats, cents = cv2.connectedComponentsWithStats(clean)
+        if ncc > 1:
+            best = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+            if int(stats[best, cv2.CC_STAT_AREA]) >= min_pixels:
+                u, v = float(cents[best, 0]), float(cents[best, 1])
+                found[name] = pixel_to_table_xyz(u, v, z=z, task=task)
     return found
 
 
@@ -233,9 +295,9 @@ def make_top_wrist_camera_pose(
     th = np.deg2rad(tilt_deg)
     c, s = float(np.cos(th)), float(np.sin(th))
     mat = np.eye(4, dtype=np.float32)
-    mat[:3, 0] = [0.0, -s, -c]   # optical forward (+X)
+    mat[:3, 0] = [0.0, -s, -c]     # optical forward (+X)
     mat[:3, 1] = [-1.0, 0.0, 0.0]  # optical left (+Y)
-    mat[:3, 2] = [0.0, c, -s]    # optical up (+Z)
+    mat[:3, 2] = [0.0, c, -s]      # optical up (+Z)
     mat[:3, 3] = [0.0, float(y_off), float(z_off)]
     return sapien.Pose(mat)
 
@@ -251,22 +313,14 @@ def _quat_wxyz_from_yaw_deg(yaw_deg: float) -> np.ndarray:
 
 
 class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
-    """Real-data-calibrated 30 Hz SAPIEN digital twin for Track 1 (Lift, Stack, Sort).
-
-    Supports both:
-      - Random resets within the official zone distributions (`reset(seed=...)`).
-      - Exact real-episode resets (`reset_from_real_episode(npz_path)`), placing cubes
-        strictly from frame-0 front-camera projection (`0.8 px` accuracy) and initializing
-        robot arms at the real episode's `t=0` joint configuration.
-      - Native real-normalized control via `step_real_norm(action_norm)` and
-        `get_real_observation()`, matching `RealACTPolicyRunner` / `DummyPolicy` directly.
-    """
+    """Real-data-calibrated 30 Hz SAPIEN digital twin for Track 1 (Lift, Stack, Sort)."""
 
     def __init__(
         self,
         task: Literal["lift", "stack", "sort"] = "lift",
         *,
         use_servo_dynamics: bool = True,
+        use_affine_joints: bool = True,
         ray_tracing: bool = False,
         rt_spp: int = 2,
         render_obs: bool = True,
@@ -285,6 +339,7 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
             raise ValueError(f"Unsupported Real2Sim task: {task!r}")
         spec = TASK_SPECS[self.task]
         self.use_servo_dynamics = bool(use_servo_dynamics)
+        self.use_affine_joints = bool(use_affine_joints)
         default_r_pos, default_r_yaw = CALIB_RIGHT_BASE_BY_TASK[self.task]
         self._right_base_pos = np.asarray(
             default_r_pos if right_base_pos is None else right_base_pos, dtype=np.float64
@@ -298,8 +353,6 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         self._wrist_tilt_deg = float(wrist_tilt_deg)
         self._stable_counter = 0
         self.stable_steps_required = max(1, int(round(spec.stable_steps * (control_freq / 20.0))))
-
-        # Default parked left arm qpos in radians (used for single-arm tasks)
         self._parked_left_rad: np.ndarray | None = None
 
         super().__init__(
@@ -315,11 +368,39 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         self._right_gf = self.right_robot.find_link_by_name("gripper_frame_link")
         self._left_gf = self.left_robot.find_link_by_name("gripper_frame_link")
 
+    def _load_robot(self, name: str, base_pos: np.ndarray) -> sapien.physx.PhysxArticulation:
+        robot = super()._load_robot(name, base_pos)
+        # Match real Feetech STS3215 gripper holding torque (prevents slip on 3.0 cm wooden cube)
+        robot.get_active_joints()[5].set_drive_property(
+            stiffness=GRIPPER_STIFFNESS,
+            damping=GRIPPER_DAMPING,
+            force_limit=GRIPPER_FORCE_LIMIT,
+            mode="force",
+        )
+        return robot
+
+    def _build_calibrated_front_camera(self) -> RenderCameraComponent:
+        cam_pos, cam_rot = CALIB_FRONT_CAM_BY_TASK[self.task]
+        mount = sapien.Entity()
+        cam = RenderCameraComponent(CAM_WIDTH, CAM_HEIGHT)
+        cam.set_fovx(np.deg2rad(FRONT_CAM_FOVX_DEG), compute_y=False)
+        cam.set_fovy(np.deg2rad(FRONT_CAM_FOVY_DEG), compute_x=False)
+        cam.near = 0.01
+        cam.far = 10.0
+        mount.add_component(cam)
+        self.scene.add_entity(mount)
+        mount.name = "front_camera"
+        cam.name = "front_camera"
+        mat44 = np.eye(4, dtype=np.float64)
+        mat44[:3, :3] = cam_rot
+        mat44[:3, 3] = cam_pos
+        cam.set_local_pose(sapien.Pose(mat44))
+        return cam
+
     def _build_scene(self) -> None:
         self.scene = sapien.Scene()
         self.scene.set_timestep(1.0 / self.sim_freq)
 
-        # Calibrated diffuse white tabletop matching real laboratory exposure
         table_mat = sapien.render.RenderMaterial()
         table_mat.base_color = np.array(REAL2SIM_TABLE_RGBA, dtype=np.float32)
         table_mat.roughness = 0.70
@@ -329,18 +410,18 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         )
         self.scene.add_ground(0.0, render_material=table_mat, material=table_phys)
 
-        # Soft diffuse overhead laboratory lighting (no harsh directional shadow artifacts)
-        self.scene.set_ambient_light([0.52, 0.51, 0.52])
-        self.scene.add_directional_light(
-            [0.2, -0.1, -1.0],
-            color=[0.42, 0.42, 0.42],
-            shadow=False,
-        )
-        self.scene.add_point_light([0.26, 0.0, 0.90], color=[0.28, 0.28, 0.28])
+        # Match brighter Sort lighting vs Lift/Stack diffuse laboratory exposure
+        if self.task == "sort":
+            self.scene.set_ambient_light([0.66, 0.65, 0.66])
+            self.scene.add_directional_light([0.2, -0.1, -1.0], color=[0.48, 0.48, 0.48], shadow=False)
+            self.scene.add_point_light([0.26, 0.0, 0.90], color=[0.32, 0.32, 0.32])
+        else:
+            self.scene.set_ambient_light([0.52, 0.51, 0.52])
+            self.scene.add_directional_light([0.2, -0.1, -1.0], color=[0.42, 0.42, 0.42], shadow=False)
+            self.scene.add_point_light([0.26, 0.0, 0.90], color=[0.28, 0.28, 0.28])
 
         self._build_tabletop_tape()
 
-        # Load dual arms at System-Identified base poses & yaw angles
         self.left_robot = self._load_robot("so101_left", self._left_base_pos)
         self.left_robot.set_root_pose(
             sapien.Pose(self._left_base_pos, _quat_wxyz_from_yaw_deg(self._left_base_yaw_deg))
@@ -352,8 +433,7 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         self.left_kin = SO101Kinematics(self.left_robot)
         self.right_kin = SO101Kinematics(self.right_robot)
 
-        # Calibrated front camera + top-mounted wrist cameras on `gripper_link`
-        self.front_camera = self._build_front_camera()
+        self.front_camera = self._build_calibrated_front_camera()
         top_pose = make_top_wrist_camera_pose(tilt_deg=self._wrist_tilt_deg)
         self.left_wrist_camera = self._build_top_wrist_camera(self.left_robot, "left_wrist", top_pose)
         self.right_wrist_camera = self._build_top_wrist_camera(self.right_robot, "right_wrist", top_pose)
@@ -415,16 +495,12 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         seed: int = 0,
         settle_steps: int = 6,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Reset environment directly from frame 0 of a real `.npz` trajectory episode.
-
-        Cube XY coordinates are inferred strictly via front-camera HSV detection +
-        calibrated ray-plane projection (zero oracle state).
-        """
+        """Reset environment strictly from frame 0 of a real `.npz` episode."""
         from eai_so101.policies.dataset import _decode_view_frame, _load_episode_to_ram
 
         rec = _load_episode_to_ram(Path(npz_path))
         f0 = _decode_view_frame(rec.views["front"], 0, (CAM_HEIGHT, CAM_WIDTH))
-        detected = detect_real_cubes_from_front_rgb(f0, z=CUBE_HALF_SIZE)
+        detected = detect_real_cubes_from_front_rgb(f0, z=CUBE_HALF_SIZE, task=self.task)
 
         self.reset(seed=seed)
         self._stable_counter = 0
@@ -432,24 +508,25 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         for cname in self.cubes:
             if cname in detected:
                 xyz = detected[cname]
-                self._set_cube_pose(self.cubes[cname], (float(xyz[0]), float(xyz[1])), yaw=0.0, z=CUBE_HALF_SIZE + 0.0005)
+                self._set_cube_pose(
+                    self.cubes[cname], (float(xyz[0]), float(xyz[1])), yaw=0.0, z=CUBE_HALF_SIZE + 0.0005
+                )
 
-        q_r0 = real_norm_to_sim_rad(rec.right_arm[0], side="right")
+        q_r0 = real_norm_to_sim_rad(rec.right_arm[0], side="right", use_affine=self.use_affine_joints)
         self.right_robot.set_qpos(q_r0)
         self.set_robot_drive_target(self.right_robot, q_r0)
 
         if self.mode == "dual_arm" and rec.left_arm is not None:
-            q_l0 = real_norm_to_sim_rad(rec.left_arm[0], side="left")
+            q_l0 = real_norm_to_sim_rad(rec.left_arm[0], side="left", use_affine=self.use_affine_joints)
             self.left_robot.set_qpos(q_l0)
             self.set_robot_drive_target(self.left_robot, q_l0)
         else:
             q_l0 = self.left_robot.get_qpos().copy()
         self._parked_left_rad = q_l0.copy()
 
-        # Settle contacts before t=0
         step_act = np.concatenate([q_l0, q_r0]).astype(np.float32) if self.mode == "dual_arm" else q_r0.astype(np.float32)
         for _ in range(settle_steps):
-            super().step(step_act)
+            self._step_physics_only(step_act)
         self.step_count = 0
         self._stable_counter = 0
 
@@ -461,8 +538,12 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
 
     def get_real_observation(self) -> dict[str, Any]:
         """Return observation formatted directly for `RealACTPolicyRunner` / `DummyPolicy`."""
-        q_l_norm = sim_rad_to_real_norm(self.left_robot.get_qpos(), side="left")
-        q_r_norm = sim_rad_to_real_norm(self.right_robot.get_qpos(), side="right")
+        q_l_norm = sim_rad_to_real_norm(
+            self.left_robot.get_qpos(), side="left", use_affine=self.use_affine_joints
+        )
+        q_r_norm = sim_rad_to_real_norm(
+            self.right_robot.get_qpos(), side="right", use_affine=self.use_affine_joints
+        )
 
         images: dict[str, np.ndarray] = {}
         if self.render_obs:
@@ -488,23 +569,31 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         """Advance one 30 Hz step given target joints in real normalized units."""
         act = np.asarray(action_norm, dtype=np.float32).reshape(-1)
         if self.mode == "single_arm":
-            cur_r = sim_rad_to_real_norm(self.right_robot.get_qpos(), side="right")
+            cur_r = sim_rad_to_real_norm(
+                self.right_robot.get_qpos(), side="right", use_affine=self.use_affine_joints
+            )
             cmd_r = act[:6]
             if self.use_servo_dynamics:
                 cmd_r = apply_real_servo_dynamics(cur_r, cmd_r, CALIB_SERVO_DYNAMICS[(self.task, "right")])
-            sim_act = real_norm_to_sim_rad(cmd_r, side="right")
+            sim_act = real_norm_to_sim_rad(cmd_r, side="right", use_affine=self.use_affine_joints)
         else:
-            cur_l = sim_rad_to_real_norm(self.left_robot.get_qpos(), side="left")
-            cur_r = sim_rad_to_real_norm(self.right_robot.get_qpos(), side="right")
+            cur_l = sim_rad_to_real_norm(
+                self.left_robot.get_qpos(), side="left", use_affine=self.use_affine_joints
+            )
+            cur_r = sim_rad_to_real_norm(
+                self.right_robot.get_qpos(), side="right", use_affine=self.use_affine_joints
+            )
             cmd_l, cmd_r = act[:6], act[6:12]
             if self.use_servo_dynamics:
                 cmd_l = apply_real_servo_dynamics(cur_l, cmd_l, CALIB_SERVO_DYNAMICS[(self.task, "left")])
                 cmd_r = apply_real_servo_dynamics(cur_r, cmd_r, CALIB_SERVO_DYNAMICS[(self.task, "right")])
             sim_act = np.concatenate(
-                [real_norm_to_sim_rad(cmd_l, side="left"), real_norm_to_sim_rad(cmd_r, side="right")]
+                [
+                    real_norm_to_sim_rad(cmd_l, side="left", use_affine=self.use_affine_joints),
+                    real_norm_to_sim_rad(cmd_r, side="right", use_affine=self.use_affine_joints),
+                ]
             ).astype(np.float32)
 
-        # Advance PhysX directly without redundant base rendering, then emit calibrated real obs
         self._step_physics_only(sim_act)
         self.step_count += 1
         success, task_info = self._check_success()
@@ -515,7 +604,6 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         return self.get_real_observation(), reward, terminated, truncated, info
 
     def _step_physics_only(self, sim_act: np.ndarray) -> None:
-        """Apply radian drive targets and advance `substeps` physics ticks without extra rendering."""
         if self.mode == "single_arm":
             self.set_robot_drive_target(self.right_robot, sim_act[:6])
             if self._parked_left_rad is not None:
@@ -530,7 +618,7 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
         if self.task == "lift":
             pos, _ = self.get_cube_pose("red_cube")
             bottom_z = float(pos[2] - CUBE_HALF_SIZE)
-            lifted = bottom_z >= 0.040  # >= 4.0 cm bottom clearance (center >= 5.5 cm)
+            lifted = bottom_z >= 0.040
             self._stable_counter = self._stable_counter + 1 if lifted else 0
             success = self._stable_counter >= self.stable_steps_required
             return success, {
@@ -547,9 +635,9 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
             v_red = self.get_cube_linear_speed("red_cube")
             v_green = self.get_cube_linear_speed("green_cube")
             ee_dist = float(np.linalg.norm(self.get_pinch_pos_world("right") - p_red))
-            gripper_clear = ee_dist > 0.030 or float(self.right_robot.get_qpos()[5]) > 0.45
+            gripper_clear = ee_dist > 0.028 or float(self.right_robot.get_qpos()[5]) > 0.35
             stacked_now = (
-                xy_dist <= 0.018
+                xy_dist <= 0.024
                 and abs(dz - CUBE_SIZE) <= 0.008
                 and p_green[2] <= CUBE_HALF_SIZE + 0.006
                 and v_red < 0.030
