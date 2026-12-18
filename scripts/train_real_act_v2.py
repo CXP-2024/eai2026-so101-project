@@ -97,6 +97,42 @@ def augment_full_legacy(rgb: np.ndarray, rng: np.random.Generator) -> np.ndarray
     return augment_photo_only(img, rng)
 
 
+def _detect_active_window(
+    a_seq: np.ndarray,
+    motion_thresh: float = 2.0,
+    sustained_thresh: float = 6.0,
+    lead_keep: int = 1,
+    trail_keep: int = 12,
+    min_active_frames: int = 40,
+) -> tuple[int, int] | None:
+    """Detect sustained motion window `[start_t, end_t)` trimming idle teleop lead-in and long trailing holds.
+
+    Returns `None` for dead/aborted episodes with negligible total joint movement or active span `< min_active_frames`.
+    """
+    T = len(a_seq)
+    if T < min_active_frames:
+        return None
+    if float(np.max(a_seq.max(axis=0) - a_seq.min(axis=0))) < 10.0:
+        return None
+    da_lead = np.max(np.abs(a_seq - a_seq[0:1]), axis=1)
+    if not np.any(da_lead > motion_thresh):
+        return None
+    t_simple = int(np.argmax(da_lead > motion_thresh))
+    # Require sustained motion (> sustained_thresh within 10 ticks) so isolated pre-start twitches are trimmed
+    t_lead = next(
+        (t for t in range(max(0, T - 8)) if da_lead[t] > motion_thresh and float(np.max(da_lead[t : min(T, t + 10)])) > sustained_thresh),
+        t_simple,
+    )
+    da_trail = np.max(np.abs(a_seq[::-1] - a_seq[-1:]), axis=1)
+    n_trail = int(np.argmax(da_trail > motion_thresh)) if np.any(da_trail > motion_thresh) else T
+    active = (T - n_trail) - t_lead
+    if active < min_active_frames:
+        return None
+    start_t = max(0, t_lead - lead_keep)
+    end_t = min(T, T - max(0, n_trail - trail_keep))
+    return (start_t, end_t) if end_t > start_t else None
+
+
 class RealACTv2Dataset(Dataset):
     def __init__(
         self,
@@ -107,23 +143,61 @@ class RealACTv2Dataset(Dataset):
         aug_mode: str = "photo",  # "photo" | "photo_tiny_affine" | "none"
         state_noise_scale: float = 0.015,
         stats: dict[str, np.ndarray] | None = None,
+        trim_static_prefix: bool = True,
+        lead_keep: int = 1,
+        trail_keep: int = 12,
+        min_active_frames: int = 40,
+        start_oversample: int = 2,
     ) -> None:
         self.chunk_size = chunk_size
         self.img_hw = img_hw
         self.action_mode = action_mode
         self.aug_mode = aug_mode
         self.state_noise_scale = state_noise_scale
-        self.episodes: list[EpisodeRecord] = [_load_episode_to_ram(p) for p in ep_files]
-        self.index: list[tuple[int, int]] = []
-        for ep_i, rec in enumerate(self.episodes):
-            for t in range(rec.num_steps):
-                self.index.append((ep_i, t))
+        self.trim_static_prefix = trim_static_prefix
 
-        self.mode = self.episodes[0].mode
+        raw_episodes: list[EpisodeRecord] = [_load_episode_to_ram(p) for p in ep_files]
+        self.mode = raw_episodes[0].mode
         self.state_dim = 12 if self.mode == "dual_arm" else 6
         self.action_dim = self.state_dim
         self.num_cams = 3 if self.mode == "dual_arm" else 2
         self.delta_mask = _arm_delta_mask(self.action_dim)
+
+        self.episodes: list[EpisodeRecord] = []
+        self.ep_bounds: list[tuple[int, int]] = []
+        self.index: list[tuple[int, int]] = []
+        self.dropped_episodes: list[str] = []
+        raw_frames = 0
+        kept_frames = 0
+        for p_file, rec in zip(ep_files, raw_episodes):
+            raw_frames += rec.num_steps
+            if trim_static_prefix:
+                _, a_seq = self._ep_sa(rec)
+                win = _detect_active_window(
+                    a_seq,
+                    lead_keep=lead_keep,
+                    trail_keep=trail_keep,
+                    min_active_frames=min_active_frames,
+                )
+                if win is None:
+                    self.dropped_episodes.append(p_file.name)
+                    continue
+                s_t, e_t = win
+            else:
+                s_t, e_t = 0, rec.num_steps
+            ep_i = len(self.episodes)
+            self.episodes.append(rec)
+            self.ep_bounds.append((s_t, e_t))
+            kept_frames += (e_t - s_t)
+            for t in range(s_t, e_t):
+                self.index.append((ep_i, t))
+            # Mild oversampling of the immediate start transition (only when training with aug)
+            if trim_static_prefix and start_oversample > 1 and aug_mode != "none":
+                for _ in range(start_oversample - 1):
+                    for dt in range(min(2, e_t - s_t)):
+                        self.index.append((ep_i, s_t + dt))
+        self.raw_frames = raw_frames
+        self.kept_frames = kept_frames
 
         if stats is not None:
             self.state_mean = np.asarray(stats["state_mean"], dtype=np.float32)
@@ -132,19 +206,21 @@ class RealACTv2Dataset(Dataset):
             self.action_std = np.asarray(stats["action_std"], dtype=np.float32)
         else:
             all_s, all_targets = [], []
-            for rec in self.episodes:
+            for rec, (s_t, e_t) in zip(self.episodes, self.ep_bounds):
                 s, a = self._ep_sa(rec)
-                all_s.append(s)
+                s_sub = s[s_t:e_t]
+                a_sub = a[s_t:e_t]
+                all_s.append(s_sub)
                 if action_mode == "delta_arm_abs_gripper":
-                    # Sample delta targets across chunks so stats accurately reflect chunk deltas
-                    T = len(s)
-                    for t in range(0, T, 2):
-                        end = min(t + chunk_size, T)
-                        ch = a[t:end].copy()
-                        ch[:, self.delta_mask] -= s[t : t + 1, self.delta_mask]
+                    # Sample delta targets across trimmed active chunks
+                    T_sub = len(s_sub)
+                    for t in range(0, T_sub, 2):
+                        end = min(t + chunk_size, T_sub)
+                        ch = a_sub[t:end].copy()
+                        ch[:, self.delta_mask] -= s_sub[t : t + 1, self.delta_mask]
                         all_targets.append(ch)
                 else:
-                    all_targets.append(a)
+                    all_targets.append(a_sub)
             s_cat = np.concatenate(all_s, axis=0)
             a_cat = np.concatenate(all_targets, axis=0)
             self.state_mean = s_cat.mean(axis=0).astype(np.float32)
@@ -214,13 +290,13 @@ class RealACTv2Dataset(Dataset):
         imgs_f = np.transpose(imgs, (0, 3, 1, 2)).astype(np.float32) / 255.0
 
         s_seq, a_seq = self._ep_sa(rec)
-        T = rec.num_steps
+        _, e_t = self.ep_bounds[ep_i]
         s_clean = s_seq[t].copy()
         s_in = s_clean.copy()
         if rng is not None and self.state_noise_scale > 0.0:
             s_in = s_in + rng.normal(0.0, self.state_noise_scale * self.state_std).astype(np.float32)
 
-        end = min(t + self.chunk_size, T)
+        end = min(t + self.chunk_size, e_t)
         chunk = a_seq[t:end].copy()
         is_pad = np.zeros(self.chunk_size, dtype=bool)
         if len(chunk) < self.chunk_size:
@@ -362,6 +438,11 @@ def main(
     state_noise_scale: float = 0.015,
     val_ratio: float = 0.10,
     full_data: bool = False,
+    trim_static_prefix: bool = True,
+    lead_keep: int = 1,
+    trail_keep: int = 12,
+    min_active_frames: int = 40,
+    start_oversample: int = 2,
     eval_every: int = 250,
     num_workers: int = 8,
     seed: int = 42,
@@ -395,6 +476,11 @@ def main(
         action_mode=action_mode,
         aug_mode=aug_mode,
         state_noise_scale=state_noise_scale,
+        trim_static_prefix=trim_static_prefix,
+        lead_keep=lead_keep,
+        trail_keep=trail_keep,
+        min_active_frames=min_active_frames,
+        start_oversample=start_oversample,
     )
     val_ds = (
         RealACTv2Dataset(
@@ -405,6 +491,11 @@ def main(
             aug_mode="none",
             state_noise_scale=0.0,
             stats=train_ds.stats_dict(),
+            trim_static_prefix=trim_static_prefix,
+            lead_keep=lead_keep,
+            trail_keep=trail_keep,
+            min_active_frames=min_active_frames,
+            start_oversample=1,
         )
         if val_files
         else None
@@ -465,9 +556,10 @@ def main(
     )
 
     print(
-        f"[RealACTv2:{task}] train_eps={len(train_files)} ({len(train_ds)} frames) "
-        f"val_eps={len(val_files)} mode={action_mode} aug={aug_mode} chunk={chunk_size} "
-        f"d={d_model} dec={num_decoder_layers} steps={steps} seed={seed}",
+        f"[RealACTv2:{task}] train_eps={len(train_ds.episodes)}/{len(train_files)} "
+        f"(raw={train_ds.raw_frames} -> kept={train_ds.kept_frames}, idx={len(train_ds)}, dropped={train_ds.dropped_episodes}) "
+        f"val_eps={len(val_ds.episodes) if val_ds else 0} trim={trim_static_prefix}(lead={lead_keep},trail={trail_keep}) "
+        f"mode={action_mode} aug={aug_mode} chunk={chunk_size} d={d_model} steps={steps} seed={seed}",
         flush=True,
     )
 
@@ -569,6 +661,9 @@ def main(
                 "task": task,
                 "fps": 30,
                 "full_data": True,
+                "trim_static_prefix": trim_static_prefix,
+                "lead_keep": lead_keep,
+                "trail_keep": trail_keep,
                 "seed": seed,
             },
             run_dir / "best.pt",
