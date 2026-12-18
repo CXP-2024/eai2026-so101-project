@@ -443,6 +443,7 @@ def main(
     trail_keep: int = 12,
     min_active_frames: int = 40,
     start_oversample: int = 2,
+    exclude_episodes: str = "",
     eval_every: int = 250,
     num_workers: int = 8,
     seed: int = 42,
@@ -454,6 +455,10 @@ def main(
 
     tdir = Path(data_root) / task
     ep_files = sorted(tdir.glob("episode_*.npz"))
+    if exclude_episodes.strip():
+        excl = {x.strip() for x in exclude_episodes.split(",") if x.strip()}
+        ep_files = [f for f in ep_files if f.name not in excl]
+        print(f"[RealACTv2:{task}] Explicitly excluded dirty episodes: {sorted(excl)} -> {len(ep_files)} remaining", flush=True)
     if not ep_files:
         raise RuntimeError(f"No episodes found in {tdir}")
 
@@ -664,6 +669,7 @@ def main(
                 "trim_static_prefix": trim_static_prefix,
                 "lead_keep": lead_keep,
                 "trail_keep": trail_keep,
+                "exclude_episodes": exclude_episodes,
                 "seed": seed,
             },
             run_dir / "best.pt",
