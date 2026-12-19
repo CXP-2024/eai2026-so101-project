@@ -435,6 +435,8 @@ def main(
     ema_decay: float = 0.995,
     action_mode: str = "delta_arm_abs_gripper",  # delta_arm_abs_gripper | abs
     aug_mode: str = "photo",  # photo | photo_tiny_affine | none
+    backbone: str = "resnet18",  # resnet18 | dinov2_vits14
+    freeze_vision_blocks: int = 12,
     state_noise_scale: float = 0.015,
     val_ratio: float = 0.10,
     full_data: bool = False,
@@ -524,6 +526,8 @@ def main(
         kl_weight=kl_weight,
         gripper_loss_weight=2.0,
         pretrained_backbone=True,
+        backbone=backbone,
+        freeze_vision_blocks=freeze_vision_blocks,
     )
     model = ACTPolicy(cfg).to(device)
     ema_model = copy.deepcopy(model).to(device)
@@ -531,13 +535,13 @@ def main(
     for p in ema_model.parameters():
         p.requires_grad_(False)
 
-    backbone_params = list(model.vision_encoder.stem.parameters())
-    backbone_ids = {id(p) for p in backbone_params}
-    head_params = [p for p in model.parameters() if id(p) not in backbone_ids]
-    optimizer = torch.optim.AdamW(
-        [{"params": head_params, "lr": lr}, {"params": backbone_params, "lr": backbone_lr}],
-        weight_decay=weight_decay,
-    )
+    backbone_params = [p for p in model.vision_encoder.stem.parameters() if p.requires_grad]
+    backbone_ids = {id(p) for p in model.vision_encoder.stem.parameters()}
+    head_params = [p for p in model.parameters() if id(p) not in backbone_ids and p.requires_grad]
+    param_groups = [{"params": head_params, "lr": lr}]
+    if backbone_params:
+        param_groups.append({"params": backbone_params, "lr": backbone_lr})
+    optimizer = torch.optim.AdamW(param_groups, weight_decay=weight_decay)
 
     warmup_steps = min(200, max(50, steps // 20))
 

@@ -62,6 +62,8 @@ class ACTConfig:
     kl_weight: float = 5.0
     gripper_loss_weight: float = 2.0
     pretrained_backbone: bool = True
+    backbone: str = "resnet18"  # "resnet18" | "dinov2_vits14"
+    freeze_vision_blocks: int = 0
 
 
 class ResNetSpatialEncoder(nn.Module):
@@ -95,13 +97,190 @@ class ResNetSpatialEncoder(nn.Module):
         return self.proj(feat)
 
 
+
+
+class _DINOv2PatchEmbed(nn.Module):
+    def __init__(self, embed_dim: int = 384, patch_size: int = 14) -> None:
+        super().__init__()
+        self.patch_size = patch_size
+        self.proj = nn.Conv2d(3, embed_dim, kernel_size=patch_size, stride=patch_size)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.proj(x).flatten(2).transpose(1, 2)
+
+
+class _DINOv2Attention(nn.Module):
+    def __init__(self, dim: int = 384, num_heads: int = 6) -> None:
+        super().__init__()
+        self.num_heads = num_heads
+        self.head_dim = dim // num_heads
+        self.qkv = nn.Linear(dim, dim * 3, bias=True)
+        self.proj = nn.Linear(dim, dim, bias=True)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, N, C = x.shape
+        qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
+        q, k, v = qkv.unbind(0)
+        out = F.scaled_dot_product_attention(q, k, v)
+        out = out.transpose(1, 2).reshape(B, N, C)
+        return self.proj(out)
+
+
+class _DINOv2LayerScale(nn.Module):
+    def __init__(self, dim: int = 384, init_values: float = 1e-5) -> None:
+        super().__init__()
+        self.gamma = nn.Parameter(init_values * torch.ones(dim))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x * self.gamma
+
+
+class _DINOv2MLP(nn.Module):
+    def __init__(self, dim: int = 384, hidden_dim: int = 1536) -> None:
+        super().__init__()
+        self.fc1 = nn.Linear(dim, hidden_dim, bias=True)
+        self.fc2 = nn.Linear(hidden_dim, dim, bias=True)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.fc2(F.gelu(self.fc1(x)))
+
+
+class _DINOv2Block(nn.Module):
+    def __init__(self, dim: int = 384, num_heads: int = 6) -> None:
+        super().__init__()
+        self.norm1 = nn.LayerNorm(dim, eps=1e-6)
+        self.attn = _DINOv2Attention(dim, num_heads)
+        self.ls1 = _DINOv2LayerScale(dim)
+        self.norm2 = nn.LayerNorm(dim, eps=1e-6)
+        self.mlp = _DINOv2MLP(dim, dim * 4)
+        self.ls2 = _DINOv2LayerScale(dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = x + self.ls1(self.attn(self.norm1(x)))
+        x = x + self.ls2(self.mlp(self.norm2(x)))
+        return x
+
+
+class _DINOv2ViTS14Core(nn.Module):
+    """Pure-PyTorch zero-dependency DINOv2 ViT-S/14 matching `dinov2_vits14_pretrain.pth`."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.patch_size = 14
+        self.embed_dim = 384
+        self.cls_token = nn.Parameter(torch.zeros(1, 1, 384))
+        self.pos_embed = nn.Parameter(torch.zeros(1, 1 + 37 * 37, 384))
+        self.mask_token = nn.Parameter(torch.zeros(1, 384))
+        self.patch_embed = _DINOv2PatchEmbed(384, 14)
+        self.blocks = nn.ModuleList([_DINOv2Block(384, 6) for _ in range(12)])
+        self.norm = nn.LayerNorm(384, eps=1e-6)
+
+    def _interp_pos_embed(self, h_patches: int, w_patches: int, dtype: torch.dtype) -> torch.Tensor:
+        cls_pos = self.pos_embed[:, :1]
+        patch_pos = self.pos_embed[:, 1:].reshape(1, 37, 37, 384).permute(0, 3, 1, 2).float()
+        if h_patches != 37 or w_patches != 37:
+            patch_pos = F.interpolate(
+                patch_pos,
+                size=(h_patches, w_patches),
+                mode="bicubic",
+                align_corners=False,
+                antialias=True,
+            )
+        patch_pos = patch_pos.permute(0, 2, 3, 1).reshape(1, h_patches * w_patches, 384).to(dtype)
+        return torch.cat([cls_pos.to(dtype), patch_pos], dim=1)
+
+    def forward_spatial(self, x: torch.Tensor) -> torch.Tensor:
+        B, _, H, W = x.shape
+        hp, wp = H // 14, W // 14
+        if H != hp * 14 or W != wp * 14:
+            x = F.interpolate(x, size=(hp * 14, wp * 14), mode="bilinear", align_corners=False)
+        tokens = self.patch_embed(x)
+        cls = self.cls_token.expand(B, -1, -1)
+        tokens = torch.cat([cls, tokens], dim=1)
+        tokens = tokens + self._interp_pos_embed(hp, wp, tokens.dtype)
+        for blk in self.blocks:
+            tokens = blk(tokens)
+        tokens = self.norm(tokens)
+        patch_tokens = tokens[:, 1:]  # (B, hp*wp, 384)
+        return patch_tokens.transpose(1, 2).reshape(B, 384, hp, wp)
+
+
+class DINOv2SpatialEncoder(nn.Module):
+    """Domain-robust DINOv2 ViT-S/14 spatial encoder with pure-PyTorch offline inference."""
+
+    DEFAULT_CACHE_PATHS = (
+        "/root/.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth",
+    )
+
+    def __init__(self, d_model: int = 256, pretrained: bool = True, freeze_blocks: int = 12) -> None:
+        super().__init__()
+        self.stem = _DINOv2ViTS14Core()
+        self.freeze_blocks = int(freeze_blocks)
+        if pretrained:
+            loaded = False
+            for cand in self.DEFAULT_CACHE_PATHS:
+                from pathlib import Path as _P
+                if _P(cand).is_file():
+                    sd = torch.load(cand, map_location="cpu", weights_only=True)
+                    self.stem.load_state_dict(sd, strict=True)
+                    loaded = True
+                    break
+            if not loaded:
+                sd = torch.hub.load_state_dict_from_url(
+                    "https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth",
+                    map_location="cpu",
+                )
+                self.stem.load_state_dict(sd, strict=True)
+
+        # Freeze requested depth (12 = 100% frozen geometry encoder)
+        if self.freeze_blocks >= 12:
+            for p in self.stem.parameters():
+                p.requires_grad_(False)
+        elif self.freeze_blocks > 0:
+            for p in (self.stem.cls_token, self.stem.pos_embed, self.stem.mask_token):
+                p.requires_grad_(False)
+            for p in self.stem.patch_embed.parameters():
+                p.requires_grad_(False)
+            for blk in self.stem.blocks[: self.freeze_blocks]:
+                for p in blk.parameters():
+                    p.requires_grad_(False)
+
+        self.proj = nn.Sequential(
+            nn.Conv2d(384, d_model, kernel_size=1),
+            nn.GroupNorm(8, d_model),
+            nn.GELU(),
+            nn.Conv2d(d_model, d_model, kernel_size=1),
+        )
+        self.register_buffer("mean", torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1), persistent=False)
+        self.register_buffer("std", torch.tensor(IMAGENET_STD).view(1, 3, 1, 1), persistent=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x_norm = (x - self.mean) / self.std
+        if self.freeze_blocks >= 12:
+            with torch.no_grad():
+                feat = self.stem.forward_spatial(x_norm)
+        else:
+            feat = self.stem.forward_spatial(x_norm)
+        return self.proj(feat)
+
+
 class ACTPolicy(nn.Module):
     """Action Chunking with Transformers using multi-view spatial tokens + CVAE style latent."""
 
     def __init__(self, cfg: ACTConfig) -> None:
         super().__init__()
         self.cfg = cfg
-        self.vision_encoder = ResNetSpatialEncoder(d_model=cfg.d_model, pretrained=cfg.pretrained_backbone)
+        if cfg.backbone == "dinov2_vits14":
+            self.vision_encoder = DINOv2SpatialEncoder(
+                d_model=cfg.d_model,
+                pretrained=cfg.pretrained_backbone,
+                freeze_blocks=cfg.freeze_vision_blocks,
+            )
+        else:
+            self.vision_encoder = ResNetSpatialEncoder(
+                d_model=cfg.d_model,
+                pretrained=cfg.pretrained_backbone,
+            )
         self.cam_embed = nn.Embedding(cfg.num_cams, cfg.d_model)
         self.proprio_proj = nn.Linear(cfg.state_dim, cfg.d_model)
         self.proprio_pos = nn.Parameter(torch.zeros(1, 1, cfg.d_model))

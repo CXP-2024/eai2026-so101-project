@@ -133,29 +133,32 @@ class ServoDynamicsParams:
 
 # Identified via OLS across real episodes per task/arm
 CALIB_SERVO_DYNAMICS: dict[tuple[str, str], ServoDynamicsParams] = {
+    # PhysX PD already models physical joint damping; keep pure static elbow gravity sag only
     ("lift", "right"): ServoDynamicsParams(
-        alpha=np.array([0.195, 0.220, 0.124, 0.199, 0.181], dtype=np.float32),
-        sag=np.array([0.25, -0.25, -1.99, 0.13, -0.14], dtype=np.float32),
+        alpha=np.ones(5, dtype=np.float32),
+        sag=np.array([0.0, 0.0, -2.4, -0.3, 0.0], dtype=np.float32),
     ),
     ("stack", "right"): ServoDynamicsParams(
-        alpha=np.array([0.182, 0.189, 0.181, 0.162, 0.204], dtype=np.float32),
-        sag=np.array([-0.11, -2.19, -2.02, 0.12, 0.17], dtype=np.float32),
+        alpha=np.ones(5, dtype=np.float32),
+        sag=np.array([0.0, 0.0, -2.4, -0.3, 0.0], dtype=np.float32),
     ),
     ("sort", "left"): ServoDynamicsParams(
-        alpha=np.array([0.222, 0.224, 0.215, 0.223, 0.231], dtype=np.float32),
-        sag=np.array([-0.56, -1.17, -1.57, -0.53, 0.08], dtype=np.float32),
+        alpha=np.ones(5, dtype=np.float32),
+        sag=np.array([0.0, 0.0, -1.0, -0.3, 0.0], dtype=np.float32),
     ),
     ("sort", "right"): ServoDynamicsParams(
-        alpha=np.array([0.236, 0.235, 0.215, 0.230, 0.216], dtype=np.float32),
-        sag=np.array([0.22, -0.89, -0.72, -0.13, 0.07], dtype=np.float32),
+        alpha=np.ones(5, dtype=np.float32),
+        sag=np.array([0.0, 0.0, -2.4, -0.3, 0.0], dtype=np.float32),
     ),
 }
 
 # Top-mounted wrist camera extrinsics on `gripper_link` + calibrated FOVy
-TOP_WRIST_CAM_Y_OFFSET = 0.036
-TOP_WRIST_CAM_Z_OFFSET = -0.058
-TOP_WRIST_CAM_TILT_DEG = 28.0
-TOP_WRIST_CAM_FOVY_DEG = 56.0
+TOP_WRIST_CAM_X_OFFSET = -0.0005
+TOP_WRIST_CAM_Y_OFFSET = 0.0502
+TOP_WRIST_CAM_Z_OFFSET = -0.0581
+TOP_WRIST_CAM_TILT_DEG = 34.87
+TOP_WRIST_CAM_YAW_DEG = -1.79
+TOP_WRIST_CAM_FOVY_DEG = 40.15
 
 # Calibrated visual appearance matching real tabletop & wooden cubes
 REAL2SIM_TABLE_RGBA = (0.85, 0.84, 0.84, 1.0)
@@ -287,18 +290,20 @@ def detect_real_cubes_from_front_rgb(
 
 
 def make_top_wrist_camera_pose(
+    x_off: float = TOP_WRIST_CAM_X_OFFSET,
     y_off: float = TOP_WRIST_CAM_Y_OFFSET,
     z_off: float = TOP_WRIST_CAM_Z_OFFSET,
     tilt_deg: float = TOP_WRIST_CAM_TILT_DEG,
+    yaw_deg: float = TOP_WRIST_CAM_YAW_DEG,
 ) -> sapien.Pose:
-    """Build the top-mounted wrist camera local Pose in `gripper_link` frame."""
+    """Build the pixel-aligned top-mounted wrist camera local Pose in `gripper_link` frame."""
     th = np.deg2rad(tilt_deg)
     c, s = float(np.cos(th)), float(np.sin(th))
+    R0 = np.array([[0.0, -1.0, 0.0], [-s, 0.0, c], [-c, 0.0, -s]], dtype=np.float64)
+    Ry = R.from_euler("z", float(yaw_deg), degrees=True).as_matrix()
     mat = np.eye(4, dtype=np.float32)
-    mat[:3, 0] = [0.0, -s, -c]     # optical forward (+X)
-    mat[:3, 1] = [-1.0, 0.0, 0.0]  # optical left (+Y)
-    mat[:3, 2] = [0.0, c, -s]      # optical up (+Z)
-    mat[:3, 3] = [0.0, float(y_off), float(z_off)]
+    mat[:3, :3] = (R0 @ Ry).astype(np.float32)
+    mat[:3, 3] = [float(x_off), float(y_off), float(z_off)]
     return sapien.Pose(mat)
 
 
