@@ -81,8 +81,8 @@ AFFINE_JOINT_CALIB: dict[str, tuple[np.ndarray, np.ndarray]] = {
         np.array([0.01, -0.89, -7.96, -8.00, 0.0], dtype=np.float64),
     ),
     "left": (
-        np.array([1.1171, 0.9806, 0.9210, 0.8493, float(REAL_NORM_TO_DEG["left"][4])], dtype=np.float64),
-        np.array([0.00, 4.94, 1.27, -1.89, 0.0], dtype=np.float64),
+        np.array([1.1151, 0.9789, 0.9328, 0.8588, float(REAL_NORM_TO_DEG["left"][4])], dtype=np.float64),
+        np.array([-1.24, 4.79, 1.12, -1.56, 0.0], dtype=np.float64),
     ),
 }
 
@@ -94,7 +94,7 @@ PINCH_OFFSET_IN_GF = np.array([-0.015, 0.0, -0.006], dtype=np.float64)
 # Left arm:  real holding-cube s[5] = 14.3% -> g_zero = 5.0%,  g_scale = 0.0228 rad/%
 GRIPPER_CALIB: dict[str, tuple[float, float]] = {
     "right": (21.8, 0.0228),
-    "left": (5.0, 0.0228),
+    "left": (19.0, 0.0420),
 }
 
 # Real Feetech STS3215 gripper PD drive properties
@@ -117,10 +117,10 @@ CALIB_RIGHT_BASE_YAW_DEG = 2.26
 CALIB_RIGHT_BASE_BY_TASK: dict[str, tuple[np.ndarray, float]] = {
     "lift": (np.array([0.0259, -0.1939, -0.0050], dtype=np.float64), 2.26),
     "stack": (np.array([0.0259, -0.1939, -0.0050], dtype=np.float64), 2.26),
-    "sort": (np.array([0.0327, -0.1680, -0.0092], dtype=np.float64), 3.51),
+    "sort": (np.array([0.0331, -0.1748, -0.0086], dtype=np.float64), 3.14),
 }
-CALIB_LEFT_BASE_POS = np.array([0.0131, 0.1857, 0.0248], dtype=np.float64)
-CALIB_LEFT_BASE_YAW_DEG = 3.47
+CALIB_LEFT_BASE_POS = np.array([0.0178, 0.1752, 0.0237], dtype=np.float64)
+CALIB_LEFT_BASE_YAW_DEG = 1.58
 
 
 @dataclass(frozen=True)
@@ -136,19 +136,19 @@ CALIB_SERVO_DYNAMICS: dict[tuple[str, str], ServoDynamicsParams] = {
     # PhysX PD already models physical joint damping; keep pure static elbow gravity sag only
     ("lift", "right"): ServoDynamicsParams(
         alpha=np.ones(5, dtype=np.float32),
-        sag=np.array([0.0, 0.0, -2.4, -0.3, 0.0], dtype=np.float32),
+        sag=np.array([0.1, -1.3, -3.2, -0.1, -0.1], dtype=np.float32),
     ),
     ("stack", "right"): ServoDynamicsParams(
         alpha=np.ones(5, dtype=np.float32),
-        sag=np.array([0.0, 0.0, -2.4, -0.3, 0.0], dtype=np.float32),
+        sag=np.array([0.0, -1.6, -3.4, 0.2, 0.2], dtype=np.float32),
     ),
     ("sort", "left"): ServoDynamicsParams(
         alpha=np.ones(5, dtype=np.float32),
-        sag=np.array([0.0, 0.0, -1.0, -0.3, 0.0], dtype=np.float32),
+        sag=np.array([-0.4, -1.6, -3.2, -0.2, 0.0], dtype=np.float32),
     ),
     ("sort", "right"): ServoDynamicsParams(
         alpha=np.ones(5, dtype=np.float32),
-        sag=np.array([0.0, 0.0, -2.4, -0.3, 0.0], dtype=np.float32),
+        sag=np.array([0.1, -1.9, -2.7, 0.1, 0.1], dtype=np.float32),
     ),
 }
 
@@ -247,6 +247,7 @@ def detect_real_cubes_from_front_rgb(
     z: float = CUBE_HALF_SIZE,
     min_pixels: int = 25,
     task: str | None = None,
+    uv_shift: tuple[float, float] = (0.0, 0.0),
 ) -> dict[str, np.ndarray]:
     """Detect red/green cube 3D centers (m) from a 640x480 real front RGB image."""
     img = np.asarray(front_rgb, dtype=np.uint8)
@@ -274,17 +275,26 @@ def detect_real_cubes_from_front_rgb(
         ).astype(np.uint8),
     }
 
+    du, dv = float(uv_shift[0]), float(uv_shift[1])
     found: dict[str, np.ndarray] = {}
     for name, mask in masks.items():
-        if bright_mode:
-            mask[:70, :] = 0
-            mask[410:, :] = 0
+        # Strict tabletop workspace ROI across all tasks (prevents background red/green false hits)
+        mask[:95, :] = 0
+        mask[425:, :] = 0
+        mask[:, :40] = 0
+        mask[:, 600:] = 0
         clean = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
         ncc, _, stats, cents = cv2.connectedComponentsWithStats(clean)
         if ncc > 1:
-            best = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-            if int(stats[best, cv2.CC_STAT_AREA]) >= min_pixels:
-                u, v = float(cents[best, 0]), float(cents[best, 1])
+            best = None
+            best_area = 0
+            for cid in range(1, ncc):
+                area = int(stats[cid, cv2.CC_STAT_AREA])
+                if min_pixels <= area <= 8000 and area > best_area:
+                    best = cid
+                    best_area = area
+            if best is not None:
+                u, v = float(cents[best, 0]) - du, float(cents[best, 1]) - dv
                 found[name] = pixel_to_table_xyz(u, v, z=z, task=task)
     return found
 
@@ -505,7 +515,16 @@ class CalibratedSO101Real2SimEnv(SO101TabletopBaseEnv):
 
         rec = _load_episode_to_ram(Path(npz_path))
         f0 = _decode_view_frame(rec.views["front"], 0, (CAM_HEIGHT, CAM_WIDTH))
-        detected = detect_real_cubes_from_front_rgb(f0, z=CUBE_HALF_SIZE, task=self.task)
+        uv_shift = (0.0, 0.0)
+        if self.task == "sort":
+            # Sort episodes >= 49 had a +28.0px, -4.9px front-camera tripod shift vs ep0..48
+            ep_stem = Path(npz_path).stem
+            digits = "".join(ch for ch in ep_stem if ch.isdigit())
+            if digits and int(digits) >= 49:
+                uv_shift = (28.0, -4.9)
+        detected = detect_real_cubes_from_front_rgb(
+            f0, z=CUBE_HALF_SIZE, task=self.task, uv_shift=uv_shift
+        )
 
         self.reset(seed=seed)
         self._stable_counter = 0
