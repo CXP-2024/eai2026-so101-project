@@ -1,0 +1,44 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 9103.53it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [V5B FINAL] LongSort_L2_OOD: old_cap=950, new_cap=1200 (seeds 0..9) ===
+[LongSort_L2_OOD] seed=0 ok@950=True  ok@1200=True  steps= 603 sub= 7 calls= 9
+[LongSort_L2_OOD] seed=1 ok@950=True  ok@1200=True  steps= 591 sub= 7 calls=10
+[LongSort_L2_OOD] seed=2 ok@950=True  ok@1200=True  steps= 591 sub= 7 calls=10
+[LongSort_L2_OOD] seed=3 ok@950=True  ok@1200=True  steps= 604 sub= 7 calls=10
+[LongSort_L2_OOD] seed=4 ok@950=True  ok@1200=True  steps= 637 sub= 7 calls=10
+[LongSort_L2_OOD] seed=5 ok@950=True  ok@1200=True  steps= 591 sub= 7 calls=10
+[LongSort_L2_OOD] seed=6 ok@950=False ok@1200=False steps=1200 sub= 4 calls=33
+[LongSort_L2_OOD] seed=7 ok@950=True  ok@1200=True  steps= 818 sub= 7 calls=17
+[LongSort_L2_OOD] seed=8 ok@950=True  ok@1200=True  steps= 692 sub= 7 calls=13
+[LongSort_L2_OOD] seed=9 ok@950=False ok@1200=False steps=1200 sub= 8 calls=17
+Traceback (most recent call last):
+  File "/tmp/run_final_v5b_eval.py", line 132, in <module>
+    main()
+  File "/tmp/run_final_v5b_eval.py", line 127, in main
+    (out_path / f"{args.suite}_{name}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/__init__.py", line 238, in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 202, in encode
+    chunks = list(chunks)
+             ^^^^^^^^^^^^
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 432, in _iterencode
+    yield from _iterencode_dict(o, _current_indent_level)
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 326, in _iterencode_list
+    yield from chunks
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 439, in _iterencode
+    o = _default(o)
+        ^^^^^^^^^^^
+  File "/efm-vepfs/group-jt/intern/pcx/env/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/json/encoder.py", line 180, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+TypeError: Object of type bool_ is not JSON serializable

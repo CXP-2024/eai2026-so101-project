@@ -38,3 +38,6 @@ checkpoints/
 # 密钥（VLM API key 等）
 .env
 *.key
+
+# 保留 results/ 下的原始评测日志
+!results/**/*.log

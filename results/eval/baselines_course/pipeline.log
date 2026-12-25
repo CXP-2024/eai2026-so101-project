@@ -1,0 +1,110 @@
+=== [STEP 1/4] Evaluate B2a (VLM+Monolithic) & B2b (VLM+LangMoE) ===
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 12786.53it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [B2a_vlm_monolithic_langact] L2-OOD (5 seeds) ===
+[B2a_vlm_monolithic_langact_l2] seed=0 success=False steps=950 sub=0/8 calls=35
+[B2a_vlm_monolithic_langact_l2] seed=1 success=False steps=950 sub=1/8 calls=36
+[B2a_vlm_monolithic_langact_l2] seed=2 success=False steps=950 sub=0/8 calls=35
+[B2a_vlm_monolithic_langact_l2] seed=3 success=False steps=950 sub=3/8 calls=30
+[B2a_vlm_monolithic_langact_l2] seed=4 success=False steps=950 sub=4/6 calls=29
+
+=== [B2a_vlm_monolithic_langact] L3-OOD (3 seeds) ===
+[B2a_vlm_monolithic_langact_l3] seed=0 success=False steps=1350 sub=3/4 calls=44
+[B2a_vlm_monolithic_langact_l3] seed=1 success=False steps=1350 sub=3/8 calls=47
+[B2a_vlm_monolithic_langact_l3] seed=2 success=False steps=1350 sub=1/8 calls=48
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 11071.46it/s]
+
+=== [B2b_vlm_lang_moe_novp] L2-OOD (5 seeds) ===
+[B2b_vlm_lang_moe_novp_l2] seed=0 success=False steps=950 sub=2/8 calls=33
+[B2b_vlm_lang_moe_novp_l2] seed=1 success=True steps=788 sub=7/8 calls=21
+[B2b_vlm_lang_moe_novp_l2] seed=2 success=False steps=950 sub=1/6 calls=34
+[B2b_vlm_lang_moe_novp_l2] seed=3 success=False steps=950 sub=1/8 calls=35
+[B2b_vlm_lang_moe_novp_l2] seed=4 success=False steps=950 sub=1/8 calls=32
+
+=== [B2b_vlm_lang_moe_novp] L3-OOD (3 seeds) ===
+[B2b_vlm_lang_moe_novp_l3] seed=0 success=False steps=1350 sub=2/8 calls=47
+[B2b_vlm_lang_moe_novp_l3] seed=1 success=False steps=1350 sub=0/8 calls=52
+[B2b_vlm_lang_moe_novp_l3] seed=2 success=False steps=1350 sub=1/8 calls=46
+B2_DONE -> outputs/eval/baselines_course
+=== [STEP 2/4] Train Fair B1 (Flat LangACT 360x480 d384, 8000 steps) ===
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 10191.66it/s]
+[LangACT:flat] Pre-encoding 12 unique prompts...
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[LangACT:flat] dirs=['longsort_l1_train', 'longsort_l2_train', 'longsort_l3_train'] episodes=280 samples=151783 steps=8000 text_dim=408
+  step     1/8000 | loss=101.1454 l1=1.4756 kl=19.9340 | lr=1.00e-04 | 8.0s
+  step  1000/8000 | loss=0.1237 l1=0.1170 kl=0.0013 | lr=9.62e-05 | 265.8s
+  step  2000/8000 | loss=0.0795 l1=0.0774 kl=0.0004 | lr=8.55e-05 | 522.3s
+  step  3000/8000 | loss=0.0624 l1=0.0612 kl=0.0002 | lr=6.94e-05 | 780.7s
+  step  4000/8000 | loss=0.0503 l1=0.0497 kl=0.0001 | lr=5.05e-05 | 1037.7s
+  step  5000/8000 | loss=0.0418 l1=0.0415 kl=0.0001 | lr=3.16e-05 | 1297.6s
+  step  6000/8000 | loss=0.0378 l1=0.0376 kl=0.0000 | lr=1.55e-05 | 1554.7s
+  step  7000/8000 | loss=0.0339 l1=0.0338 kl=0.0000 | lr=4.80e-06 | 1812.0s
+  step  8000/8000 | loss=0.0330 l1=0.0329 kl=0.0000 | lr=1.00e-06 | 2071.3s
+[LangACT:flat] Finished in 2071.8s -> outputs/runs/flat_lang_act_360x480_d384
+=== [STEP 2b] Evaluate Fair B1 on L2-OOD & L3-OOD ===
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 11598.23it/s]
+[B1_flat_langact_l2] seed=0 success=False steps=950
+[B1_flat_langact_l2] seed=1 success=False steps=950
+[B1_flat_langact_l2] seed=2 success=False steps=950
+[B1_flat_langact_l2] seed=3 success=False steps=950
+[B1_flat_langact_l2] seed=4 success=False steps=950
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 10437.77it/s]
+[B1_flat_langact_l3] seed=0 success=False steps=1350
+[B1_flat_langact_l3] seed=1 success=False steps=1350
+[B1_flat_langact_l3] seed=2 success=False steps=1350
+[B1_flat_langact_l3] seed=3 success=False steps=1350
+[B1_flat_langact_l3] seed=4 success=False steps=1350
+B1_DONE: L2=0/5 L3=0/5
+=== [STEP 3/4] Train Real-Robot No-Aug Baselines (lift & sort, 8000 steps) ===
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 10685.78it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[RealACT:lift] train_eps=45 (8128 frames) val_eps=5 (806 frames) dims=6D cams=2 chunk=45 steps=8000
+  step     1/8000 | train_l1=1.4102 val_l1=2.0688 kl=14.1548 | lr=1.00e-04 | 7.8s
+  step  1000/8000 | train_l1=0.1493 val_l1=0.4502 kl=0.0015 | lr=9.62e-05 | 195.7s
+  step  2000/8000 | train_l1=0.0986 val_l1=0.4386 kl=0.0004 | lr=8.55e-05 | 383.3s
+  step  3000/8000 | train_l1=0.0755 val_l1=0.4248 kl=0.0002 | lr=6.94e-05 | 572.1s
+  step  4000/8000 | train_l1=0.0623 val_l1=0.4280 kl=0.0001 | lr=5.05e-05 | 759.9s
+  step  5000/8000 | train_l1=0.0535 val_l1=0.4324 kl=0.0001 | lr=3.16e-05 | 949.4s
+  step  6000/8000 | train_l1=0.0458 val_l1=0.4368 kl=0.0001 | lr=1.55e-05 | 1138.1s
+  step  7000/8000 | train_l1=0.0417 val_l1=0.4375 kl=0.0000 | lr=4.77e-06 | 1328.5s
+  step  8000/8000 | train_l1=0.0401 val_l1=0.4354 kl=0.0000 | lr=1.00e-06 | 1517.3s
+[RealACT:lift] Finished in 1517.4s | best_val_l1=0.4248 -> outputs/runs/real_act_lift_noaug_360x480_d384
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 11087.20it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[RealACT:sort] train_eps=90 (30749 frames) val_eps=10 (2777 frames) dims=12D cams=3 chunk=45 steps=8000
+  step     1/8000 | train_l1=1.2789 val_l1=1.4572 kl=19.7678 | lr=1.00e-04 | 15.4s
+  step  1000/8000 | train_l1=0.2167 val_l1=0.3203 kl=0.0008 | lr=9.62e-05 | 286.1s
+  step  2000/8000 | train_l1=0.1473 val_l1=0.3023 kl=0.0005 | lr=8.55e-05 | 555.8s
+  step  3000/8000 | train_l1=0.1164 val_l1=0.3106 kl=0.0002 | lr=6.94e-05 | 825.2s
+  step  4000/8000 | train_l1=0.0943 val_l1=0.3104 kl=0.0002 | lr=5.05e-05 | 1095.7s
+  step  5000/8000 | train_l1=0.0805 val_l1=0.3073 kl=0.0001 | lr=3.16e-05 | 1366.1s
+  step  6000/8000 | train_l1=0.0708 val_l1=0.3004 kl=0.0000 | lr=1.55e-05 | 1635.4s
+  step  7000/8000 | train_l1=0.0657 val_l1=0.3047 kl=0.0000 | lr=4.77e-06 | 1906.2s
+  step  8000/8000 | train_l1=0.0635 val_l1=0.3024 kl=0.0000 | lr=1.00e-06 | 2176.8s
+[RealACT:sort] Finished in 2177.0s | best_val_l1=0.3004 -> outputs/runs/real_act_sort_noaug_360x480_d384
+=== [STEP 4/4] Compare Real No-Aug vs Aug Held-Out MAE ===
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 11303.41it/s]
+Traceback (most recent call last):
+  File "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/scripts/eval_baselines_suite.py", line 172, in <module>
+    tyro.cli(main)
+  File "/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/tyro/_cli.py", line 328, in cli
+    out = run_with_args_from_cli()
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/scripts/eval_baselines_suite.py", line 165, in main
+    out[f"{task}_noaug"] = eval_real_heldout_mae(task, f"outputs/runs/real_act_{task}_noaug_360x480_d384/best.pt")
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/scripts/eval_baselines_suite.py", line 97, in eval_real_heldout_mae
+    obs = {"images": imgs, "state": ep.state[int(t)], "prompt": ep.prompt}
+                                    ^^^^^^^^
+AttributeError: 'EpisodeRecord' object has no attribute 'state'

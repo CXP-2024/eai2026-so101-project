@@ -1,0 +1,15 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 8574.75it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [V5B FINAL] M5_SimonSaysSequence: old_cap=950, new_cap=1100 (seeds 0..9) ===
+[M5_SimonSaysSequence] seed=0 ok@950=True  ok@1100=True  steps= 529 sub= 5 calls=10
+[M5_SimonSaysSequence] seed=1 ok@950=True  ok@1100=True  steps= 795 sub= 6 calls=17
+[M5_SimonSaysSequence] seed=2 ok@950=True  ok@1100=True  steps= 600 sub= 4 calls=14
+[M5_SimonSaysSequence] seed=3 ok@950=False ok@1100=False steps=1100 sub= 7 calls=28
+[M5_SimonSaysSequence] seed=4 ok@950=True  ok@1100=True  steps= 831 sub= 5 calls=25
+[M5_SimonSaysSequence] seed=5 ok@950=True  ok@1100=True  steps= 636 sub= 5 calls=13
+[M5_SimonSaysSequence] seed=6 ok@950=True  ok@1100=True  steps= 653 sub= 5 calls=18
+[M5_SimonSaysSequence] seed=7 ok@950=True  ok@1100=True  steps= 509 sub= 5 calls= 9
+[M5_SimonSaysSequence] seed=8 ok@950=True  ok@1100=True  steps= 816 sub= 6 calls=17
+[M5_SimonSaysSequence] seed=9 ok@950=False ok@1100=False steps=1100 sub= 6 calls=24
+=== DONE M5_SimonSaysSequence: @950=8/10 -> @1100=8/10 (4218.2s) ===

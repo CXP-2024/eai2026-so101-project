@@ -1,0 +1,15 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 8270.17it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [V5B FINAL] M4_CountAndStop: old_cap=1250, new_cap=1500 (seeds 0..9) ===
+[M4_CountAndStop] seed=0 ok@1250=True  ok@1500=True  steps= 716 sub= 9 calls=18
+[M4_CountAndStop] seed=1 ok@1250=False ok@1500=False steps=1500 sub= 6 calls=95
+[M4_CountAndStop] seed=2 ok@1250=True  ok@1500=True  steps= 969 sub= 9 calls=29
+[M4_CountAndStop] seed=3 ok@1250=True  ok@1500=True  steps=1178 sub=10 calls=35
+[M4_CountAndStop] seed=4 ok@1250=True  ok@1500=True  steps= 847 sub= 9 calls=24
+[M4_CountAndStop] seed=5 ok@1250=True  ok@1500=True  steps= 906 sub= 9 calls=27
+[M4_CountAndStop] seed=6 ok@1250=True  ok@1500=True  steps= 531 sub= 5 calls=15
+[M4_CountAndStop] seed=7 ok@1250=False ok@1500=True  steps=1259 sub= 9 calls=38
+[M4_CountAndStop] seed=8 ok@1250=True  ok@1500=True  steps= 995 sub= 9 calls=30
+[M4_CountAndStop] seed=9 ok@1250=True  ok@1500=True  steps= 987 sub= 6 calls=32
+=== DONE M4_CountAndStop: @1250=8/10 -> @1500=9/10 (5017.7s) ===

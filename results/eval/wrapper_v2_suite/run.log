@@ -1,0 +1,14 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 10819.73it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [L3-OOD Wrapper v2 (Pick v4 + Place v3)] ===
+[l3_wrapper_v2] seed=0 success=False steps=1350 sub=9/2 calls=40
+[l3_wrapper_v2] seed=1 success=False steps=1350 sub=9/2 calls=39
+[l3_wrapper_v2] seed=2 success=True steps=1218 sub=11/6 calls=35
+[l3_wrapper_v2] seed=3 success=True steps=1110 sub=10/2 calls=32
+[l3_wrapper_v2] seed=4 success=True steps=624 sub=7/8 calls=14
+=== [L2-OOD Wrapper v2 (Pick v4 + Place v3)] ===
+[l2_wrapper_v2] seed=0 success=True steps=857 sub=7/4 calls=23
+[l2_wrapper_v2] seed=1 success=True steps=836 sub=7/2 calls=17
+[l2_wrapper_v2] seed=2 success=True steps=698 sub=7/8 calls=15
+WRAPPER_V2_DONE: L3=3/5 (calls=32.0) L2=3/3 (calls=18.33)

@@ -1,0 +1,14 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 11453.71it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [L3-OOD vp_moe_pick_v4 + vp_moe_place_v4] ===
+[longsort_l3_v4pair] seed=0 success=True steps=1289 sub=8/2 calls=40
+[longsort_l3_v4pair] seed=1 success=False steps=1350 sub=3/5 calls=38
+[longsort_l3_v4pair] seed=2 success=False steps=1350 sub=9/2 calls=42
+[longsort_l3_v4pair] seed=3 success=False steps=1350 sub=4/6 calls=41
+[longsort_l3_v4pair] seed=4 success=False steps=1350 sub=7/1 calls=34
+=== [L2-OOD vp_moe_pick_v4 + vp_moe_place_v4] ===
+[longsort_l2_v4pair] seed=0 success=True steps=782 sub=8/2 calls=15
+[longsort_l2_v4pair] seed=1 success=True steps=653 sub=7/8 calls=12
+[longsort_l2_v4pair] seed=2 success=True steps=607 sub=7/8 calls=11
+V4_PAIR_DONE: L3=1/5 (calls=39.0) L2=3/3 (calls=12.67)

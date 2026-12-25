@@ -1,0 +1,15 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 8976.84it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [V5B FINAL] M2_HiddenCupRetrieve: old_cap=420, new_cap=420 (seeds 0..9) ===
+[M2_HiddenCupRetrieve] seed=0 ok@420=True  ok@420=True  steps= 209 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=1 ok@420=True  ok@420=True  steps= 215 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=2 ok@420=True  ok@420=True  steps= 209 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=3 ok@420=False ok@420=False steps= 420 sub= 0 calls=14
+[M2_HiddenCupRetrieve] seed=4 ok@420=True  ok@420=True  steps= 212 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=5 ok@420=False ok@420=False steps= 420 sub= 0 calls=14
+[M2_HiddenCupRetrieve] seed=6 ok@420=True  ok@420=True  steps= 209 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=7 ok@420=True  ok@420=True  steps= 210 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=8 ok@420=True  ok@420=True  steps= 209 sub= 0 calls= 4
+[M2_HiddenCupRetrieve] seed=9 ok@420=True  ok@420=True  steps= 353 sub= 0 calls=10
+=== DONE M2_HiddenCupRetrieve: @420=8/10 -> @420=8/10 (1619.4s) ===

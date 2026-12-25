@@ -1,0 +1,17 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2282.44it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [WITH MEMORY] M4_CountAndStop ===
+[mem_M4_CountAndStop] seed=0 success=False steps=1250 sub=6 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem_M4_CountAndStop] seed=1 success=True steps=415 sub=5 info={'target_count': 2, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 415, 'cue_active': False}
+[mem_M4_CountAndStop] seed=2 success=False steps=1250 sub=7 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem_M4_CountAndStop] seed=3 success=True steps=933 sub=8 info={'target_count': 3, 'right_visits': 3, 'last_zone': 'right', 'overcounted': False, 'step': 933, 'cue_active': False}
+[mem_M4_CountAndStop] seed=4 success=True steps=1195 sub=9 info={'target_count': 3, 'right_visits': 3, 'last_zone': 'right', 'overcounted': False, 'step': 1195, 'cue_active': False}
+[mem_M4_CountAndStop] seed=5 success=True steps=1105 sub=9 info={'target_count': 3, 'right_visits': 3, 'last_zone': 'right', 'overcounted': False, 'step': 1105, 'cue_active': False}
+[mem_M4_CountAndStop] seed=6 success=True steps=541 sub=5 info={'target_count': 2, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 541, 'cue_active': False}
+[mem_M4_CountAndStop] seed=7 success=True steps=787 sub=9 info={'target_count': 3, 'right_visits': 3, 'last_zone': 'right', 'overcounted': False, 'step': 787, 'cue_active': False}
+[mem_M4_CountAndStop] seed=8 success=True steps=1044 sub=10 info={'target_count': 3, 'right_visits': 3, 'last_zone': 'right', 'overcounted': False, 'step': 1044, 'cue_active': False}
+[mem_M4_CountAndStop] seed=9 success=True steps=1087 sub=5 info={'target_count': 2, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 1087, 'cue_active': False}
+
+=== MEMBENCH_EVAL_DONE -> outputs/eval/eval_10seed_v2/M4/summary.json ===

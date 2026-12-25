@@ -1,0 +1,17 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2175.78it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [WITH MEMORY] M2_HiddenCupRetrieve ===
+[mem_M2_HiddenCupRetrieve] seed=0 success=False steps=420 sub=1 info={'target_color': 'blue', 'target_final_slot': 2, 'swaps': [(0, 1), (1, 2)], 'cup_z': 0.0063, 'step': 420, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=1 success=True steps=215 sub=0 info={'target_color': 'red', 'target_final_slot': 1, 'swaps': [(0, 1), (0, 2)], 'cup_z': 0.0529, 'step': 215, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=2 success=False steps=420 sub=1 info={'target_color': 'blue', 'target_final_slot': 2, 'swaps': [(0, 1), (1, 2)], 'cup_z': 0.0145, 'step': 420, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=3 success=False steps=420 sub=1 info={'target_color': 'blue', 'target_final_slot': 2, 'swaps': [(0, 1), (1, 2)], 'cup_z': -0.0, 'step': 420, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=4 success=True steps=237 sub=0 info={'target_color': 'blue', 'target_final_slot': 1, 'swaps': [(1, 2), (0, 2)], 'cup_z': 0.0512, 'step': 237, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=5 success=False steps=420 sub=0 info={'target_color': 'green', 'target_final_slot': 2, 'swaps': [(0, 2), (0, 1)], 'cup_z': -0.0, 'step': 420, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=6 success=False steps=420 sub=1 info={'target_color': 'green', 'target_final_slot': 0, 'swaps': [(1, 2), (0, 2)], 'cup_z': 0.0312, 'step': 420, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=7 success=True steps=225 sub=0 info={'target_color': 'green', 'target_final_slot': 1, 'swaps': [(1, 2), (0, 2)], 'cup_z': 0.0527, 'step': 225, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=8 success=False steps=420 sub=1 info={'target_color': 'green', 'target_final_slot': 2, 'swaps': [(0, 2), (0, 1)], 'cup_z': 0.0016, 'step': 420, 'cue_active': False}
+[mem_M2_HiddenCupRetrieve] seed=9 success=True steps=215 sub=0 info={'target_color': 'green', 'target_final_slot': 1, 'swaps': [(0, 1), (1, 2)], 'cup_z': 0.0548, 'step': 215, 'cue_active': False}
+
+=== MEMBENCH_EVAL_DONE -> outputs/eval/eval_pick_v5/M2/summary.json ===

@@ -1,0 +1,43 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2243.59it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [10-SEED] M4_CountAndStop (seeds 0..9) ===
+[mem10_M4_CountAndStop] seed=0 success=False steps=1250 sub=7 info={'target_count': 3, 'right_visits': 1, 'last_zone': 'middle', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=1 success=True steps=587 sub=5 info={'target_count': 2, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 587, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=2 success=False steps=1250 sub=6 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=3 success=False steps=1250 sub=6 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=4 success=False steps=1250 sub=6 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=5 success=True steps=1026 sub=9 info={'target_count': 3, 'right_visits': 3, 'last_zone': 'right', 'overcounted': False, 'step': 1026, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=6 success=True steps=445 sub=5 info={'target_count': 2, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 445, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=7 success=False steps=1250 sub=9 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'middle', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=8 success=False steps=1250 sub=9 info={'target_count': 3, 'right_visits': 2, 'last_zone': 'middle', 'overcounted': False, 'step': 1250, 'cue_active': False}
+[mem10_M4_CountAndStop] seed=9 success=True steps=693 sub=5 info={'target_count': 2, 'right_visits': 2, 'last_zone': 'right', 'overcounted': False, 'step': 693, 'cue_active': False}
+
+=== [10-SEED] M5_SimonSaysSequence (seeds 0..9) ===
+[mem10_M5_SimonSaysSequence] seed=0 success=True steps=915 sub=6 info={'target_seq': ['blue', 'red', 'green'], 'moved_order': ['blue', 'red', 'green'], 'order_violated': False, 'step': 915, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=1 success=False steps=950 sub=6 info={'target_seq': ['red', 'green', 'blue'], 'moved_order': ['red', 'green'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=2 success=True steps=489 sub=5 info={'target_seq': ['yellow', 'blue', 'red'], 'moved_order': ['yellow', 'blue', 'red'], 'order_violated': False, 'step': 489, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=3 success=True steps=500 sub=5 info={'target_seq': ['yellow', 'blue', 'green'], 'moved_order': ['yellow', 'blue', 'green'], 'order_violated': False, 'step': 500, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=4 success=False steps=950 sub=5 info={'target_seq': ['yellow', 'red', 'green'], 'moved_order': ['yellow', 'red'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=5 success=False steps=950 sub=6 info={'target_seq': ['yellow', 'green', 'blue'], 'moved_order': ['yellow', 'green'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=6 success=False steps=950 sub=7 info={'target_seq': ['red', 'yellow', 'green'], 'moved_order': ['red', 'yellow'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=7 success=True steps=816 sub=6 info={'target_seq': ['red', 'blue', 'green'], 'moved_order': ['red', 'blue', 'green'], 'order_violated': False, 'step': 816, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=8 success=True steps=591 sub=5 info={'target_seq': ['yellow', 'green', 'blue'], 'moved_order': ['yellow', 'green', 'blue'], 'order_violated': False, 'step': 591, 'cue_active': False}
+[mem10_M5_SimonSaysSequence] seed=9 success=False steps=950 sub=5 info={'target_seq': ['yellow', 'red', 'blue'], 'moved_order': ['yellow', 'red'], 'order_violated': False, 'step': 950, 'cue_active': False}
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2065.89it/s]
+
+=== [5-SEED MEMORYLESS] M1_FlashCueSort (seeds 0..4) ===
+[nomem5_M1_FlashCueSort] seed=0 success=False steps=950 sub=5 info={'left_colors': ['blue', 'yellow'], 'right_colors': ['red', 'green'], 'left_ok': False, 'right_ok': True, 'step': 950, 'cue_active': False}
+[nomem5_M1_FlashCueSort] seed=1 success=False steps=950 sub=6 info={'left_colors': ['red', 'yellow'], 'right_colors': ['green', 'blue'], 'left_ok': False, 'right_ok': True, 'step': 950, 'cue_active': False}
+[nomem5_M1_FlashCueSort] seed=2 success=True steps=774 sub=8 info={'left_colors': ['blue', 'yellow'], 'right_colors': ['red', 'green'], 'left_ok': True, 'right_ok': True, 'step': 774, 'cue_active': False}
+[nomem5_M1_FlashCueSort] seed=3 success=False steps=950 sub=8 info={'left_colors': ['green', 'yellow'], 'right_colors': ['red', 'blue'], 'left_ok': False, 'right_ok': False, 'step': 950, 'cue_active': False}
+[nomem5_M1_FlashCueSort] seed=4 success=False steps=950 sub=8 info={'left_colors': ['green', 'yellow'], 'right_colors': ['red', 'blue'], 'left_ok': False, 'right_ok': False, 'step': 950, 'cue_active': False}
+
+=== [5-SEED MEMORYLESS] M5_SimonSaysSequence (seeds 0..4) ===
+[nomem5_M5_SimonSaysSequence] seed=0 success=False steps=950 sub=6 info={'target_seq': ['blue', 'red', 'green'], 'moved_order': ['red', 'yellow', 'green'], 'order_violated': True, 'step': 950, 'cue_active': False}
+[nomem5_M5_SimonSaysSequence] seed=1 success=False steps=950 sub=5 info={'target_seq': ['red', 'green', 'blue'], 'moved_order': ['blue', 'green'], 'order_violated': True, 'step': 950, 'cue_active': False}
+[nomem5_M5_SimonSaysSequence] seed=2 success=False steps=950 sub=6 info={'target_seq': ['yellow', 'blue', 'red'], 'moved_order': ['red', 'blue', 'green'], 'order_violated': True, 'step': 950, 'cue_active': False}
+[nomem5_M5_SimonSaysSequence] seed=3 success=False steps=950 sub=3 info={'target_seq': ['yellow', 'blue', 'green'], 'moved_order': ['green'], 'order_violated': True, 'step': 950, 'cue_active': False}
+[nomem5_M5_SimonSaysSequence] seed=4 success=False steps=950 sub=7 info={'target_seq': ['yellow', 'red', 'green'], 'moved_order': ['green', 'yellow', 'red'], 'order_violated': True, 'step': 950, 'cue_active': False}
+GROUP_MEM_B_DONE

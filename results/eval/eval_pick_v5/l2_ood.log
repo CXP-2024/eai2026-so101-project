@@ -1,0 +1,14 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2217.89it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[v5_l2_ood] seed=0 success=True steps=584 sub=7 calls=10
+[v5_l2_ood] seed=1 success=True steps=634 sub=7 calls=12
+[v5_l2_ood] seed=2 success=True steps=617 sub=7 calls=11
+[v5_l2_ood] seed=3 success=True steps=712 sub=7 calls=15
+[v5_l2_ood] seed=4 success=True steps=846 sub=8 calls=18
+[v5_l2_ood] seed=5 success=True steps=637 sub=7 calls=12
+[v5_l2_ood] seed=6 success=False steps=950 sub=8 calls=14
+[v5_l2_ood] seed=7 success=True steps=823 sub=7 calls=17
+[v5_l2_ood] seed=8 success=True steps=654 sub=7 calls=12
+[v5_l2_ood] seed=9 success=True steps=822 sub=7 calls=19
+=== V5_L2_DONE 9/10 ===

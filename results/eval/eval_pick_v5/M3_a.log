@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2097.56it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [WITH MEMORY] M3_OccludedReturn ===
+[mem_M3_OccludedReturn] seed=0 success=False steps=950 sub=5 info={'cleared_once': True, 'red_init_xy': [0.2763270239200272, 0.013892890409440528], 'red_dist_to_init': 0.1478, 'step': 950, 'cue_active': False}
+[mem_M3_OccludedReturn] seed=1 success=True steps=679 sub=6 info={'cleared_once': True, 'red_init_xy': [0.24995936876730596, -0.048070862072985214], 'red_dist_to_init': 0.0196, 'step': 679, 'cue_active': False}
+[mem_M3_OccludedReturn] seed=2 success=True steps=711 sub=5 info={'cleared_once': True, 'red_init_xy': [0.2550100525965654, 0.0009992368768256266], 'red_dist_to_init': 0.0293, 'step': 711, 'cue_active': False}
+[mem_M3_OccludedReturn] seed=3 success=True steps=691 sub=6 info={'cleared_once': True, 'red_init_xy': [0.20441286422403993, -0.019681114183446834], 'red_dist_to_init': 0.0108, 'step': 691, 'cue_active': False}
+[mem_M3_OccludedReturn] seed=4 success=True steps=743 sub=5 info={'cleared_once': True, 'red_init_xy': [0.2934152999931121, -0.024119194514329985], 'red_dist_to_init': 0.0085, 'step': 743, 'cue_active': False}
+
+=== MEMBENCH_EVAL_DONE -> outputs/eval/eval_pick_v5/M3_a/summary.json ===

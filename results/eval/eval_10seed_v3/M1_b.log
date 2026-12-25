@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2446.60it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [WITH MEMORY] M1_FlashCueSort ===
+[mem_M1_FlashCueSort] seed=5 success=False steps=950 sub=7 info={'left_colors': ['green', 'yellow'], 'right_colors': ['red', 'blue'], 'left_ok': False, 'right_ok': True, 'step': 950, 'cue_active': False}
+[mem_M1_FlashCueSort] seed=6 success=False steps=950 sub=5 info={'left_colors': ['red', 'yellow'], 'right_colors': ['green', 'blue'], 'left_ok': False, 'right_ok': True, 'step': 950, 'cue_active': False}
+[mem_M1_FlashCueSort] seed=7 success=False steps=950 sub=7 info={'left_colors': ['blue', 'yellow'], 'right_colors': ['red', 'green'], 'left_ok': False, 'right_ok': True, 'step': 950, 'cue_active': False}
+[mem_M1_FlashCueSort] seed=8 success=False steps=950 sub=6 info={'left_colors': ['green', 'yellow'], 'right_colors': ['red', 'blue'], 'left_ok': False, 'right_ok': True, 'step': 950, 'cue_active': False}
+[mem_M1_FlashCueSort] seed=9 success=True steps=747 sub=7 info={'left_colors': ['red', 'yellow'], 'right_colors': ['green', 'blue'], 'left_ok': True, 'right_ok': True, 'step': 747, 'cue_active': False}
+
+=== MEMBENCH_EVAL_DONE -> outputs/eval/eval_10seed_v3/M1_b/summary.json ===

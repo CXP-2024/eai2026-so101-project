@@ -1,0 +1,15 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 9415.20it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+=== [V5B FINAL] M1_FlashCueSort: old_cap=950, new_cap=1350 (seeds 0..9) ===
+[M1_FlashCueSort] seed=0 ok@950=True  ok@1350=True  steps= 921 sub= 7 calls=23
+[M1_FlashCueSort] seed=1 ok@950=False ok@1350=False steps=1350 sub= 7 calls=40
+[M1_FlashCueSort] seed=2 ok@950=True  ok@1350=True  steps= 655 sub= 7 calls=12
+[M1_FlashCueSort] seed=3 ok@950=True  ok@1350=True  steps= 932 sub= 7 calls=22
+[M1_FlashCueSort] seed=4 ok@950=False ok@1350=False steps=1350 sub=10 calls=32
+[M1_FlashCueSort] seed=5 ok@950=True  ok@1350=True  steps= 818 sub= 7 calls=18
+[M1_FlashCueSort] seed=6 ok@950=False ok@1350=True  steps= 981 sub= 9 calls=24
+[M1_FlashCueSort] seed=7 ok@950=False ok@1350=False steps=1350 sub= 5 calls=57
+[M1_FlashCueSort] seed=8 ok@950=True  ok@1350=True  steps= 659 sub= 7 calls=12
+[M1_FlashCueSort] seed=9 ok@950=True  ok@1350=True  steps= 663 sub= 7 calls=12
+=== DONE M1_FlashCueSort: @950=6/10 -> @1350=7/10 (4949.8s) ===

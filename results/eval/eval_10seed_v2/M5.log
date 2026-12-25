@@ -1,0 +1,17 @@
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2263.16it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+
+=== [WITH MEMORY] M5_SimonSaysSequence ===
+[mem_M5_SimonSaysSequence] seed=0 success=True steps=868 sub=6 info={'target_seq': ['blue', 'red', 'green'], 'moved_order': ['blue', 'red', 'green'], 'order_violated': False, 'step': 868, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=1 success=True steps=541 sub=5 info={'target_seq': ['red', 'green', 'blue'], 'moved_order': ['red', 'green', 'blue'], 'order_violated': False, 'step': 541, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=2 success=True steps=489 sub=5 info={'target_seq': ['yellow', 'blue', 'red'], 'moved_order': ['yellow', 'blue', 'red'], 'order_violated': False, 'step': 489, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=3 success=False steps=950 sub=5 info={'target_seq': ['yellow', 'blue', 'green'], 'moved_order': ['yellow'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=4 success=True steps=561 sub=5 info={'target_seq': ['yellow', 'red', 'green'], 'moved_order': ['yellow', 'red', 'green'], 'order_violated': False, 'step': 561, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=5 success=False steps=950 sub=5 info={'target_seq': ['yellow', 'green', 'blue'], 'moved_order': ['yellow', 'green'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=6 success=True steps=605 sub=5 info={'target_seq': ['red', 'yellow', 'green'], 'moved_order': ['red', 'yellow', 'green'], 'order_violated': False, 'step': 605, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=7 success=False steps=950 sub=5 info={'target_seq': ['red', 'blue', 'green'], 'moved_order': ['red', 'blue'], 'order_violated': False, 'step': 950, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=8 success=True steps=528 sub=5 info={'target_seq': ['yellow', 'green', 'blue'], 'moved_order': ['yellow', 'green', 'blue'], 'order_violated': False, 'step': 528, 'cue_active': False}
+[mem_M5_SimonSaysSequence] seed=9 success=False steps=950 sub=8 info={'target_seq': ['yellow', 'red', 'blue'], 'moved_order': ['yellow', 'red'], 'order_violated': False, 'step': 950, 'cue_active': False}
+
+=== MEMBENCH_EVAL_DONE -> outputs/eval/eval_10seed_v2/M5/summary.json ===
