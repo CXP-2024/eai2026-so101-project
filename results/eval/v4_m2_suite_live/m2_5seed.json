@@ -1,0 +1,122 @@
+{
+  "track_ok": 3,
+  "success": 3,
+  "total": 5,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": true,
+      "gt_zone": "left",
+      "pred_zone": "left",
+      "tracked_ok": true,
+      "handle_xy": [
+        0.856,
+        0.47
+      ],
+      "cup_z": 0.0529,
+      "target_color": "blue",
+      "swaps": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "gt_zone": "middle",
+      "pred_zone": "left",
+      "tracked_ok": false,
+      "handle_xy": [
+        0.88,
+        0.472
+      ],
+      "cup_z": -0.0,
+      "target_color": "red",
+      "swaps": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "gt_zone": "left",
+      "pred_zone": "left",
+      "tracked_ok": true,
+      "handle_xy": [
+        0.907,
+        0.815
+      ],
+      "cup_z": 0.0298,
+      "target_color": "blue",
+      "swaps": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "seed": 3,
+      "success": true,
+      "gt_zone": "left",
+      "pred_zone": "left",
+      "tracked_ok": true,
+      "handle_xy": [
+        0.859,
+        0.487
+      ],
+      "cup_z": 0.0505,
+      "target_color": "blue",
+      "swaps": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "seed": 4,
+      "success": false,
+      "gt_zone": "middle",
+      "pred_zone": "right",
+      "tracked_ok": false,
+      "handle_xy": [
+        0.164,
+        0.568
+      ],
+      "cup_z": -0.0,
+      "target_color": "blue",
+      "swaps": [
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  ]
+}

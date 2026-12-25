@@ -1,0 +1,936 @@
+{
+  "config": {
+    "mode": "both",
+    "num_episodes": 10,
+    "temporal_ensemble": true,
+    "ensemble_m": 0.05,
+    "horizon": 1,
+    "use_servo_dynamics": true,
+    "ray_tracing": false
+  },
+  "tasks": {
+    "lift": {
+      "state_replay": {
+        "success_count": 7,
+        "lifted_count": 7,
+        "total": 10,
+        "success_rate": 0.7,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "max_red_z_cm": 1.75,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "max_red_z_cm": 1.59,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": true,
+            "max_red_z_cm": 7.57,
+            "end_red_z_cm": 7.48,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": true,
+            "max_red_z_cm": 10.16,
+            "end_red_z_cm": 10.06,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0004.npz",
+            "success": true,
+            "max_red_z_cm": 6.51,
+            "end_red_z_cm": 6.16,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": true,
+            "max_red_z_cm": 5.67,
+            "end_red_z_cm": 5.49,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": true,
+            "max_red_z_cm": 8.0,
+            "end_red_z_cm": 7.87,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": true,
+            "max_red_z_cm": 7.66,
+            "end_red_z_cm": 7.63,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": true,
+            "max_red_z_cm": 7.98,
+            "end_red_z_cm": 7.98,
+            "lifted_any": true
+          }
+        ]
+      },
+      "action_replay": {
+        "success_count": 6,
+        "lifted_count": 6,
+        "total": 10,
+        "success_rate": 0.6,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "max_red_z_cm": 1.71,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "max_red_z_cm": 2.52,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": true,
+            "max_red_z_cm": 9.21,
+            "end_red_z_cm": 8.25,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "max_red_z_cm": 1.94,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0004.npz",
+            "success": true,
+            "max_red_z_cm": 7.35,
+            "end_red_z_cm": 6.98,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": true,
+            "max_red_z_cm": 7.6,
+            "end_red_z_cm": 7.51,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "max_red_z_cm": 1.51,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": true,
+            "max_red_z_cm": 9.57,
+            "end_red_z_cm": 8.64,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": true,
+            "max_red_z_cm": 9.18,
+            "end_red_z_cm": 8.9,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": true,
+            "max_red_z_cm": 8.35,
+            "end_red_z_cm": 8.35,
+            "lifted_any": true
+          }
+        ]
+      },
+      "policy": {
+        "checkpoints": [
+          "outputs/runs/real_act_lift_v2_full_s102/best.pt",
+          "outputs/runs/real_act_lift_v2_full_s42/best.pt"
+        ],
+        "success_count": 3,
+        "lifted_count": 3,
+        "total": 10,
+        "success_rate": 0.3,
+        "mean_min_d_red_cm": 3.31,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "min_d_red_cm": 3.3,
+            "g_min_pct": 33.6,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": true,
+            "min_d_red_cm": 0.19,
+            "g_min_pct": 25.3,
+            "max_red_z_cm": 5.97,
+            "end_red_z_cm": 5.97,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "min_d_red_cm": 2.53,
+            "g_min_pct": 32.0,
+            "max_red_z_cm": 1.86,
+            "end_red_z_cm": 1.74,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "min_d_red_cm": 3.69,
+            "g_min_pct": 28.3,
+            "max_red_z_cm": 2.12,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0004.npz",
+            "success": false,
+            "min_d_red_cm": 4.7,
+            "g_min_pct": 34.3,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "min_d_red_cm": 6.82,
+            "g_min_pct": 34.8,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "min_d_red_cm": 7.42,
+            "g_min_pct": 36.3,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": true,
+            "min_d_red_cm": 1.25,
+            "g_min_pct": 23.9,
+            "max_red_z_cm": 5.95,
+            "end_red_z_cm": 5.95,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": true,
+            "min_d_red_cm": 0.08,
+            "g_min_pct": 22.1,
+            "max_red_z_cm": 5.98,
+            "end_red_z_cm": 5.98,
+            "lifted_any": true
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "min_d_red_cm": 3.17,
+            "g_min_pct": 35.1,
+            "max_red_z_cm": 2.11,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false
+          }
+        ]
+      }
+    },
+    "stack": {
+      "state_replay": {
+        "success_count": 1,
+        "lifted_count": 7,
+        "total": 10,
+        "success_rate": 0.1,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "max_red_z_cm": 5.77,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.01,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 3.62
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "max_red_z_cm": 9.21,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.14,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 1.14
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "max_red_z_cm": 6.13,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.16,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 3.01
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "max_red_z_cm": 1.51,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 9.32,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 9.12
+          },
+          {
+            "episode": "episode_0004.npz",
+            "success": false,
+            "max_red_z_cm": 1.63,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 8.02,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 7.82
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "max_red_z_cm": 2.3,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 17.31,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 17.31
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "max_red_z_cm": 6.64,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 43.55,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 37.42
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": true,
+            "max_red_z_cm": 7.93,
+            "end_red_z_cm": 4.5,
+            "lifted_any": true,
+            "end_xy_cm": 1.16,
+            "end_dz_cm": 3.0,
+            "min_stack_xy_cm": 0.76
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": false,
+            "max_red_z_cm": 5.56,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 3.29,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 1.41
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "max_red_z_cm": 6.4,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.11,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 2.33
+          }
+        ]
+      },
+      "action_replay": {
+        "success_count": 0,
+        "lifted_count": 6,
+        "total": 10,
+        "success_rate": 0.0,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "max_red_z_cm": 7.13,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 6.54,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 5.32
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "max_red_z_cm": 9.88,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 3.87,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 3.36
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "max_red_z_cm": 7.8,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 5.2,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 3.38
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "max_red_z_cm": 8.57,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.5,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 4.28
+          },
+          {
+            "episode": "episode_0004.npz",
+            "success": false,
+            "max_red_z_cm": 1.58,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 8.18,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 7.37
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "max_red_z_cm": 2.13,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 17.6,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 17.6
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 7.7,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 7.67
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": false,
+            "max_red_z_cm": 8.02,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.69,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 3.11
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": false,
+            "max_red_z_cm": 7.6,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "end_xy_cm": 4.75,
+            "end_dz_cm": -0.0,
+            "min_stack_xy_cm": 3.15
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "max_red_z_cm": 2.58,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 11.27,
+            "end_dz_cm": 0.0,
+            "min_stack_xy_cm": 9.88
+          }
+        ]
+      },
+      "policy": {
+        "checkpoints": [
+          "outputs/runs/real_act_stack_v2_full_s102/best.pt",
+          "outputs/runs/real_act_stack_v2_full_s42/best.pt"
+        ],
+        "success_count": 0,
+        "lifted_count": 0,
+        "total": 10,
+        "success_rate": 0.0,
+        "mean_min_d_red_cm": 6.13,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "min_d_red_cm": 1.08,
+            "g_min_pct": 38.4,
+            "max_red_z_cm": 1.66,
+            "end_red_z_cm": 1.66,
+            "lifted_any": false,
+            "end_xy_cm": 10.97,
+            "end_dz_cm": 0.16
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "min_d_red_cm": 0.67,
+            "g_min_pct": 37.4,
+            "max_red_z_cm": 1.54,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 7.71,
+            "end_dz_cm": -0.0
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "min_d_red_cm": 0.66,
+            "g_min_pct": 35.4,
+            "max_red_z_cm": 2.95,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 13.47,
+            "end_dz_cm": 0.0
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "min_d_red_cm": 3.8,
+            "g_min_pct": 35.6,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 9.48,
+            "end_dz_cm": 0.0
+          },
+          {
+            "episode": "episode_0004.npz",
+            "success": false,
+            "min_d_red_cm": 2.35,
+            "g_min_pct": 37.7,
+            "max_red_z_cm": 1.82,
+            "end_red_z_cm": 1.65,
+            "lifted_any": false,
+            "end_xy_cm": 11.26,
+            "end_dz_cm": 0.15
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "min_d_red_cm": 22.67,
+            "g_min_pct": 36.7,
+            "max_red_z_cm": 3.36,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 32.34,
+            "end_dz_cm": -0.0
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "min_d_red_cm": 27.9,
+            "g_min_pct": 35.6,
+            "max_red_z_cm": 4.01,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "end_xy_cm": 39.26,
+            "end_dz_cm": -0.51
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": false,
+            "min_d_red_cm": 0.84,
+            "g_min_pct": 29.4,
+            "max_red_z_cm": 1.81,
+            "end_red_z_cm": 1.55,
+            "lifted_any": false,
+            "end_xy_cm": 5.09,
+            "end_dz_cm": 0.05
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": false,
+            "min_d_red_cm": 0.17,
+            "g_min_pct": 25.8,
+            "max_red_z_cm": 2.04,
+            "end_red_z_cm": 1.75,
+            "lifted_any": false,
+            "end_xy_cm": 6.26,
+            "end_dz_cm": 0.25
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "min_d_red_cm": 1.16,
+            "g_min_pct": 39.5,
+            "max_red_z_cm": 2.12,
+            "end_red_z_cm": 1.61,
+            "lifted_any": false,
+            "end_xy_cm": 13.97,
+            "end_dz_cm": 0.11
+          }
+        ]
+      }
+    },
+    "sort": {
+      "state_replay": {
+        "success_count": 2,
+        "lifted_count": 4,
+        "total": 10,
+        "success_rate": 0.2,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "max_red_z_cm": 2.78,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "max_red_z_cm": 2.22,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "max_red_z_cm": 4.3,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "max_red_z_cm": 2.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "max_red_z_cm": 1.75,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": true,
+            "max_red_z_cm": 9.03,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": false,
+            "max_red_z_cm": 2.12,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": true,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": false,
+            "max_red_z_cm": 8.65,
+            "end_red_z_cm": 1.82,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "max_red_z_cm": 10.71,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0010.npz",
+            "success": true,
+            "max_red_z_cm": 11.23,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": true
+          }
+        ]
+      },
+      "action_replay": {
+        "success_count": 1,
+        "lifted_count": 4,
+        "total": 10,
+        "success_rate": 0.1,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "max_red_z_cm": 2.16,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "max_red_z_cm": 2.48,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "max_red_z_cm": 1.66,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "max_red_z_cm": 1.77,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "max_red_z_cm": 7.64,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": true,
+            "max_red_z_cm": 8.11,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": true
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": false,
+            "max_red_z_cm": 6.32,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": false,
+            "max_red_z_cm": 2.23,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "max_red_z_cm": 11.68,
+            "end_red_z_cm": 1.5,
+            "lifted_any": true,
+            "red_in_right": true,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0010.npz",
+            "success": false,
+            "max_red_z_cm": 1.65,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          }
+        ]
+      },
+      "policy": {
+        "checkpoints": [
+          "outputs/runs/real_act_sort_v2_full_s102/best.pt",
+          "outputs/runs/real_act_sort_v2_full_s42/best.pt"
+        ],
+        "success_count": 0,
+        "lifted_count": 0,
+        "total": 10,
+        "success_rate": 0.0,
+        "mean_min_d_red_cm": 2.13,
+        "episodes": [
+          {
+            "episode": "episode_0000.npz",
+            "success": false,
+            "min_d_red_cm": 2.47,
+            "g_min_pct": 10.8,
+            "max_red_z_cm": 2.54,
+            "end_red_z_cm": 2.37,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0001.npz",
+            "success": false,
+            "min_d_red_cm": 1.87,
+            "g_min_pct": 10.1,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0002.npz",
+            "success": false,
+            "min_d_red_cm": 2.92,
+            "g_min_pct": 7.0,
+            "max_red_z_cm": 1.92,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0003.npz",
+            "success": false,
+            "min_d_red_cm": 2.36,
+            "g_min_pct": 9.2,
+            "max_red_z_cm": 2.08,
+            "end_red_z_cm": 2.08,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0005.npz",
+            "success": false,
+            "min_d_red_cm": 9.54,
+            "g_min_pct": 12.4,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0006.npz",
+            "success": false,
+            "min_d_red_cm": 0.67,
+            "g_min_pct": 12.0,
+            "max_red_z_cm": 2.39,
+            "end_red_z_cm": 2.39,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0007.npz",
+            "success": false,
+            "min_d_red_cm": 0.12,
+            "g_min_pct": 11.5,
+            "max_red_z_cm": 2.12,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0008.npz",
+            "success": false,
+            "min_d_red_cm": 0.32,
+            "g_min_pct": 13.3,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0009.npz",
+            "success": false,
+            "min_d_red_cm": 0.72,
+            "g_min_pct": 13.0,
+            "max_red_z_cm": 2.91,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          },
+          {
+            "episode": "episode_0010.npz",
+            "success": false,
+            "min_d_red_cm": 0.28,
+            "g_min_pct": 12.4,
+            "max_red_z_cm": 1.5,
+            "end_red_z_cm": 1.5,
+            "lifted_any": false,
+            "red_in_right": false,
+            "green_in_left": false
+          }
+        ]
+      }
+    }
+  }
+}

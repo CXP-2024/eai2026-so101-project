@@ -1,0 +1,81 @@
+{
+  "benchmark": "l2_10s",
+  "success_count": 6,
+  "num_episodes": 7,
+  "success_rate": 0.8571428571428571,
+  "mean_subtasks_completed": 7.29,
+  "mean_api_calls": 15.43,
+  "elapsed_sec": 956.3,
+  "episodes": [
+    {
+      "seed": 3,
+      "success": true,
+      "steps": 606,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 11,
+      "skill_events": 7,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 4,
+      "success": true,
+      "steps": 630,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 12,
+      "skill_events": 7,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 5,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 8,
+      "subtasks_total": 8,
+      "api_calls": 26,
+      "skill_events": 13,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 6,
+      "success": true,
+      "steps": 625,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 12,
+      "skill_events": 8,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 7,
+      "success": true,
+      "steps": 691,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 15,
+      "skill_events": 9,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 8,
+      "success": true,
+      "steps": 862,
+      "subtasks_completed": 8,
+      "subtasks_total": 4,
+      "api_calls": 21,
+      "skill_events": 12,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 9,
+      "success": true,
+      "steps": 603,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 11,
+      "skill_events": 7,
+      "dropped_triggered": null
+    }
+  ]
+}

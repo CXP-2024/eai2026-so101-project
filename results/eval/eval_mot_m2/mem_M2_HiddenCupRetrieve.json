@@ -1,0 +1,568 @@
+{
+  "task": "mem_M2_HiddenCupRetrieve",
+  "success_count": 9,
+  "num_episodes": 10,
+  "success_rate": 0.9,
+  "elapsed_sec": 336.1,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": true,
+      "steps": 270,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "blue",
+        "target_final_slot": 2,
+        "swaps": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "cup_z": 0.0546,
+        "step": 270,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          35,
+          69,
+          108,
+          130
+        ],
+        "ordered_sequence": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "blue": [
+            213,
+            475
+          ],
+          "red": [
+            540,
+            465
+          ],
+          "green": [
+            849,
+            465
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'blue' is now in the LEFT ZONE (tracked map: blue->LEFT ZONE, red->RIGHT ZONE, green->MIDDLE ZONE). Use the left a"
+      }
+    },
+    {
+      "seed": 1,
+      "success": true,
+      "steps": 215,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "red",
+        "target_final_slot": 1,
+        "swaps": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "cup_z": 0.0543,
+        "step": 215,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          35,
+          65,
+          104,
+          129
+        ],
+        "ordered_sequence": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            214,
+            465
+          ],
+          "green": [
+            530,
+            451
+          ],
+          "blue": [
+            847,
+            444
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'red' is now in the MIDDLE ZONE (tracked map: red->MIDDLE ZONE, green->LEFT ZONE, blue->RIGHT ZONE). Use the right"
+      }
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "steps": 213,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "blue",
+        "target_final_slot": 2,
+        "swaps": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "cup_z": 0.05,
+        "step": 213,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          38,
+          69,
+          105,
+          128
+        ],
+        "ordered_sequence": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "blue": [
+            206,
+            479
+          ],
+          "red": [
+            544,
+            453
+          ],
+          "green": [
+            855,
+            446
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'blue' is now in the LEFT ZONE (tracked map: blue->LEFT ZONE, red->RIGHT ZONE, green->MIDDLE ZONE). Use the left a"
+      }
+    },
+    {
+      "seed": 3,
+      "success": false,
+      "steps": 420,
+      "subtasks_completed": 1,
+      "env_info": {
+        "target_color": "blue",
+        "target_final_slot": 2,
+        "swaps": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "cup_z": 0.0066,
+        "step": 420,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          38,
+          70,
+          107,
+          130
+        ],
+        "ordered_sequence": [
+          "blue",
+          "green",
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "blue": [
+            215,
+            474
+          ],
+          "green": [
+            511,
+            432
+          ],
+          "red": [
+            854,
+            441
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'blue' is now in the LEFT ZONE (tracked map: blue->LEFT ZONE, green->RIGHT ZONE, red->MIDDLE ZONE). Use the left a"
+      }
+    },
+    {
+      "seed": 4,
+      "success": true,
+      "steps": 214,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "blue",
+        "target_final_slot": 1,
+        "swaps": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "cup_z": 0.0552,
+        "step": 214,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          10,
+          33,
+          46,
+          66,
+          105,
+          131
+        ],
+        "ordered_sequence": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            218,
+            472
+          ],
+          "green": [
+            547,
+            419
+          ],
+          "blue": [
+            855,
+            472
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'blue' is now in the MIDDLE ZONE (tracked map: red->LEFT ZONE, green->RIGHT ZONE, blue->MIDDLE ZONE). Use the righ"
+      }
+    },
+    {
+      "seed": 5,
+      "success": true,
+      "steps": 268,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "green",
+        "target_final_slot": 2,
+        "swaps": [
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        "cup_z": 0.0525,
+        "step": 268,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34,
+          64,
+          105,
+          128
+        ],
+        "ordered_sequence": [
+          "green",
+          "blue",
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "green": [
+            215,
+            475
+          ],
+          "blue": [
+            543,
+            442
+          ],
+          "red": [
+            870,
+            450
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'green' is now in the LEFT ZONE (tracked map: green->LEFT ZONE, blue->RIGHT ZONE, red->MIDDLE ZONE). Use the left "
+      }
+    },
+    {
+      "seed": 6,
+      "success": true,
+      "steps": 335,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "green",
+        "target_final_slot": 0,
+        "swaps": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "cup_z": 0.0532,
+        "step": 335,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34,
+          67,
+          107,
+          129
+        ],
+        "ordered_sequence": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            210,
+            470
+          ],
+          "green": [
+            540,
+            450
+          ],
+          "blue": [
+            855,
+            455
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'green' is now in the RIGHT ZONE (tracked map: red->LEFT ZONE, green->RIGHT ZONE, blue->MIDDLE ZONE). Use the righ"
+      }
+    },
+    {
+      "seed": 7,
+      "success": true,
+      "steps": 216,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "green",
+        "target_final_slot": 1,
+        "swaps": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "cup_z": 0.0533,
+        "step": 216,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          36,
+          65,
+          105,
+          132
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            210,
+            460
+          ],
+          "blue": [
+            543,
+            455
+          ],
+          "green": [
+            855,
+            450
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'green' is now in the MIDDLE ZONE (tracked map: red->LEFT ZONE, blue->RIGHT ZONE, green->MIDDLE ZONE). Use the rig"
+      }
+    },
+    {
+      "seed": 8,
+      "success": true,
+      "steps": 315,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "green",
+        "target_final_slot": 2,
+        "swaps": [
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        "cup_z": 0.0504,
+        "step": 315,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          37,
+          70,
+          106,
+          128
+        ],
+        "ordered_sequence": [
+          "green",
+          "blue",
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "green": [
+            216,
+            453
+          ],
+          "blue": [
+            530,
+            450
+          ],
+          "red": [
+            847,
+            449
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'green' is now in the LEFT ZONE (tracked map: green->LEFT ZONE, blue->RIGHT ZONE, red->MIDDLE ZONE). Use the left "
+      }
+    },
+    {
+      "seed": 9,
+      "success": true,
+      "steps": 217,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "green",
+        "target_final_slot": 1,
+        "swaps": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "cup_z": 0.0519,
+        "step": 217,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          36,
+          66,
+          84,
+          102,
+          133
+        ],
+        "ordered_sequence": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "blue": [
+            215,
+            475
+          ],
+          "red": [
+            531,
+            467
+          ],
+          "green": [
+            848,
+            465
+          ]
+        },
+        "concrete": "VERIFIED TARGET LOCATION: 'green' is now in the MIDDLE ZONE (tracked map: blue->LEFT ZONE, red->RIGHT ZONE, green->MIDDLE ZONE). Use the rig"
+      }
+    }
+  ]
+}

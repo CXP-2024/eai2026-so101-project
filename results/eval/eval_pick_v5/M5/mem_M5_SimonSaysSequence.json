@@ -1,0 +1,609 @@
+{
+  "task": "mem_M5_SimonSaysSequence",
+  "success_count": 8,
+  "num_episodes": 10,
+  "success_rate": 0.8,
+  "elapsed_sec": 1542.7,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": true,
+      "steps": 585,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "moved_order": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 585,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            438,
+            292
+          ],
+          "yellow": [
+            606,
+            304
+          ],
+          "blue": [
+            404,
+            566
+          ],
+          "green": [
+            668,
+            574
+          ]
+        },
+        "concrete": "Move the blue cube to the left zone, then the red cube to the left zone, and finally the green cube to the left zone."
+      }
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "red",
+          "blue"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          8,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            672,
+            332
+          ],
+          "green": [
+            510,
+            376
+          ],
+          "blue": [
+            536,
+            518
+          ],
+          "yellow": [
+            666,
+            554
+          ]
+        },
+        "concrete": "Move the red cube, then the green cube, and finally the blue cube into either the left or right outer zones in that exact order."
+      }
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "steps": 489,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "blue",
+          "red"
+        ],
+        "moved_order": [
+          "yellow",
+          "blue",
+          "red"
+        ],
+        "order_violated": false,
+        "step": 489,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "yellow",
+          "blue",
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "blue": [
+            418,
+            343
+          ],
+          "yellow": [
+            622,
+            275
+          ],
+          "green": [
+            590,
+            458
+          ],
+          "red": [
+            438,
+            543
+          ]
+        },
+        "concrete": "Move the yellow cube to an outer zone (left or right), then move the blue cube to the same outer zone, then move the red cube to that same o"
+      }
+    },
+    {
+      "seed": 3,
+      "success": true,
+      "steps": 734,
+      "subtasks_completed": 7,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "blue",
+          "green"
+        ],
+        "moved_order": [
+          "yellow",
+          "blue",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 734,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          5,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "yellow",
+          "blue",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            538,
+            565
+          ],
+          "green": [
+            516,
+            312
+          ],
+          "blue": [
+            672,
+            287
+          ],
+          "yellow": [
+            398,
+            458
+          ]
+        },
+        "concrete": "Move the yellow cube to the left or right outer zone, then the blue cube to the same zone, and finally the green cube to that same zone, fol"
+      }
+    },
+    {
+      "seed": 4,
+      "success": true,
+      "steps": 558,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "red",
+          "green"
+        ],
+        "moved_order": [
+          "yellow",
+          "red",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 558,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "yellow",
+          "red",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            438,
+            614
+          ],
+          "yellow": [
+            456,
+            394
+          ],
+          "green": [
+            622,
+            402
+          ],
+          "blue": [
+            668,
+            606
+          ]
+        },
+        "concrete": "Move the yellow cube, then the red cube, then the green cube into either the left or right outer zones in that exact sequence."
+      }
+    },
+    {
+      "seed": 5,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 7,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "yellow",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            482,
+            455
+          ],
+          "yellow": [
+            520,
+            278
+          ],
+          "green": [
+            680,
+            280
+          ],
+          "blue": [
+            638,
+            574
+          ]
+        },
+        "concrete": "Move the yellow cube to an outer zone, then the green cube to the same outer zone, and finally the blue cube to that same outer zone."
+      }
+    },
+    {
+      "seed": 6,
+      "success": true,
+      "steps": 650,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "yellow",
+          "green"
+        ],
+        "moved_order": [
+          "red",
+          "yellow",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 650,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "red",
+          "yellow",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            510,
+            400
+          ],
+          "blue": [
+            640,
+            290
+          ],
+          "yellow": [
+            440,
+            570
+          ],
+          "green": [
+            580,
+            610
+          ]
+        },
+        "concrete": "Move the red cube to the left or right outer zone first, then the yellow cube to an outer zone second, and finally the green cube to an oute"
+      }
+    },
+    {
+      "seed": 7,
+      "success": true,
+      "steps": 705,
+      "subtasks_completed": 4,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "blue",
+          "green"
+        ],
+        "moved_order": [
+          "red",
+          "blue",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 705,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "red",
+          "blue",
+          "green"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            466,
+            570
+          ],
+          "blue": [
+            478,
+            394
+          ],
+          "green": [
+            638,
+            374
+          ],
+          "yellow": [
+            602,
+            610
+          ]
+        },
+        "concrete": "Move the red cube to the left or right outer zone first, then the blue cube to the same zone, and finally the green cube to that same zone."
+      }
+    },
+    {
+      "seed": 8,
+      "success": true,
+      "steps": 728,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "order_violated": false,
+        "step": 728,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "blue": [
+            460,
+            360
+          ],
+          "red": [
+            620,
+            370
+          ],
+          "green": [
+            510,
+            580
+          ],
+          "yellow": [
+            670,
+            550
+          ]
+        },
+        "concrete": "Move the yellow cube to an outer zone (left or right), then move the green cube to an outer zone, then move the blue cube to an outer zone."
+      }
+    },
+    {
+      "seed": 9,
+      "success": true,
+      "steps": 554,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "red",
+          "blue"
+        ],
+        "moved_order": [
+          "yellow",
+          "red",
+          "blue"
+        ],
+        "order_violated": false,
+        "step": 554,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          15,
+          33,
+          38,
+          56,
+          61,
+          79
+        ],
+        "ordered_sequence": [
+          "yellow",
+          "red",
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            610,
+            490
+          ],
+          "green": [
+            510,
+            290
+          ],
+          "blue": [
+            420,
+            430
+          ],
+          "yellow": [
+            650,
+            310
+          ]
+        },
+        "concrete": "Move the yellow cube, then the red cube, then the blue cube into either the left or right outer zones in that exact sequence."
+      }
+    }
+  ]
+}

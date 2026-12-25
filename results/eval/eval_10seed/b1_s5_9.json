@@ -1,0 +1,72 @@
+{
+  "l2": {
+    "benchmark": "B1_l2_s5_9",
+    "checkpoint": "outputs/runs/flat_lang_act_360x480_d384/best.pt",
+    "success_count": 0,
+    "num_episodes": 5,
+    "success_rate": 0.0,
+    "elapsed_sec": 673.2,
+    "episodes": [
+      {
+        "seed": 5,
+        "success": false,
+        "steps": 950
+      },
+      {
+        "seed": 6,
+        "success": false,
+        "steps": 950
+      },
+      {
+        "seed": 7,
+        "success": false,
+        "steps": 950
+      },
+      {
+        "seed": 8,
+        "success": false,
+        "steps": 950
+      },
+      {
+        "seed": 9,
+        "success": false,
+        "steps": 950
+      }
+    ]
+  },
+  "l3": {
+    "benchmark": "B1_l3_s5_9",
+    "checkpoint": "outputs/runs/flat_lang_act_360x480_d384/best.pt",
+    "success_count": 0,
+    "num_episodes": 5,
+    "success_rate": 0.0,
+    "elapsed_sec": 899.2,
+    "episodes": [
+      {
+        "seed": 5,
+        "success": false,
+        "steps": 1350
+      },
+      {
+        "seed": 6,
+        "success": false,
+        "steps": 1350
+      },
+      {
+        "seed": 7,
+        "success": false,
+        "steps": 1350
+      },
+      {
+        "seed": 8,
+        "success": false,
+        "steps": 1350
+      },
+      {
+        "seed": 9,
+        "success": false,
+        "steps": 1350
+      }
+    ]
+  }
+}

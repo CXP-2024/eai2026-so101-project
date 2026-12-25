@@ -1,0 +1,581 @@
+{
+  "task": "mem10_M1_FlashCueSort",
+  "success_count": 6,
+  "num_episodes": 10,
+  "success_rate": 0.6,
+  "elapsed_sec": 1743.7,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "blue",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "green"
+        ],
+        "left_ok": false,
+        "right_ok": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "blue",
+            "yellow"
+          ],
+          "right_zone": [
+            "green",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "red": [
+            410,
+            390
+          ],
+          "green": [
+            620,
+            300
+          ],
+          "blue": [
+            570,
+            630
+          ],
+          "yellow": [
+            410,
+            650
+          ]
+        },
+        "concrete": "Sort the red and green cubes into the RIGHT ZONE, and sort the blue and yellow cubes into the LEFT ZONE."
+      }
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 7,
+      "env_info": {
+        "left_colors": [
+          "red",
+          "yellow"
+        ],
+        "right_colors": [
+          "green",
+          "blue"
+        ],
+        "left_ok": false,
+        "right_ok": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [
+          "blue",
+          "green",
+          "red",
+          "yellow"
+        ],
+        "cue_bindings": {
+          "left_zone": [
+            "red",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "green"
+          ]
+        },
+        "init_coords": {
+          "blue": [
+            150,
+            730
+          ],
+          "green": [
+            220,
+            740
+          ],
+          "red": [
+            440,
+            700
+          ],
+          "yellow": [
+            680,
+            710
+          ]
+        },
+        "concrete": "Sort the blue and green cubes into the RIGHT ZONE. Sort the red and yellow cubes into the LEFT ZONE."
+      }
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "steps": 776,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "blue",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "green"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 776,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "blue",
+            "yellow"
+          ],
+          "right_zone": [
+            "green",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "blue": [
+            478,
+            318
+          ],
+          "red": [
+            622,
+            392
+          ],
+          "green": [
+            454,
+            566
+          ],
+          "yellow": [
+            578,
+            626
+          ]
+        },
+        "concrete": "Sort the green cube to the right zone (x < 350), the red cube to the right zone (x < 350), the blue cube to the left zone (x > 650), and the"
+      }
+    },
+    {
+      "seed": 3,
+      "success": true,
+      "steps": 678,
+      "subtasks_completed": 7,
+      "env_info": {
+        "left_colors": [
+          "green",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "blue"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 678,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "green",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "yellow": [
+            440,
+            330
+          ],
+          "green": [
+            420,
+            490
+          ],
+          "red": [
+            610,
+            370
+          ],
+          "blue": [
+            590,
+            550
+          ]
+        },
+        "concrete": "Sort the red and blue cubes into the RIGHT ZONE (x < 350) and the green and yellow cubes into the LEFT ZONE (x > 650)."
+      }
+    },
+    {
+      "seed": 4,
+      "success": true,
+      "steps": 872,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "green",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "blue"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 872,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "green",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "yellow": [
+            440,
+            370
+          ],
+          "green": [
+            570,
+            310
+          ],
+          "red": [
+            680,
+            450
+          ],
+          "blue": [
+            460,
+            600
+          ]
+        },
+        "concrete": "Sort the green cube to the left zone, the yellow cube to the left zone, the red cube to the right zone, and the blue cube to the right zone."
+      }
+    },
+    {
+      "seed": 5,
+      "success": true,
+      "steps": 741,
+      "subtasks_completed": 7,
+      "env_info": {
+        "left_colors": [
+          "green",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "blue"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 741,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "green",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "green": [
+            410,
+            400
+          ],
+          "blue": [
+            560,
+            330
+          ],
+          "yellow": [
+            660,
+            390
+          ],
+          "red": [
+            550,
+            580
+          ]
+        },
+        "concrete": "Sort the green cube to the left zone, the yellow cube to the left zone, the blue cube to the right zone, and the red cube to the right zone."
+      }
+    },
+    {
+      "seed": 6,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 4,
+      "env_info": {
+        "left_colors": [
+          "red",
+          "yellow"
+        ],
+        "right_colors": [
+          "green",
+          "blue"
+        ],
+        "left_ok": false,
+        "right_ok": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "red",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "green"
+          ]
+        },
+        "init_coords": {
+          "red": [
+            510,
+            390
+          ],
+          "green": [
+            660,
+            390
+          ],
+          "blue": [
+            390,
+            590
+          ],
+          "yellow": [
+            610,
+            650
+          ]
+        },
+        "concrete": "Sort the blue cube to the right zone, the green cube to the right zone, the red cube to the left zone, and the yellow cube to the left zone."
+      }
+    },
+    {
+      "seed": 7,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 4,
+      "env_info": {
+        "left_colors": [
+          "blue",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "green"
+        ],
+        "left_ok": false,
+        "right_ok": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [
+          "green",
+          "red",
+          "blue",
+          "yellow"
+        ],
+        "cue_bindings": {
+          "left_zone": [
+            "blue",
+            "yellow"
+          ],
+          "right_zone": [
+            "green",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "green": [
+            490,
+            370
+          ],
+          "yellow": [
+            630,
+            290
+          ],
+          "blue": [
+            420,
+            610
+          ],
+          "red": [
+            620,
+            610
+          ]
+        },
+        "concrete": "Sort the green cube to the right zone (x < 350), the red cube to the right zone (x < 350), the blue cube to the left zone (x > 650), and the"
+      }
+    },
+    {
+      "seed": 8,
+      "success": true,
+      "steps": 904,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "green",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "blue"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 904,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [
+            "green",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "red"
+          ]
+        },
+        "init_coords": {
+          "blue": [
+            130,
+            710
+          ],
+          "red": [
+            230,
+            715
+          ],
+          "yellow": [
+            640,
+            310
+          ],
+          "green": [
+            620,
+            570
+          ]
+        },
+        "concrete": "Sort the blue and red cubes into the RIGHT ZONE (x < 350) and the green and yellow cubes into the LEFT ZONE (x > 650)."
+      }
+    },
+    {
+      "seed": 9,
+      "success": true,
+      "steps": 945,
+      "subtasks_completed": 7,
+      "env_info": {
+        "left_colors": [
+          "red",
+          "yellow"
+        ],
+        "right_colors": [
+          "green",
+          "blue"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 945,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0,
+          34
+        ],
+        "ordered_sequence": [
+          "blue"
+        ],
+        "cue_bindings": {
+          "left_zone": [
+            "red",
+            "yellow"
+          ],
+          "right_zone": [
+            "blue",
+            "green"
+          ]
+        },
+        "init_coords": {
+          "yellow": [
+            410,
+            310
+          ],
+          "red": [
+            570,
+            380
+          ],
+          "green": [
+            600,
+            560
+          ],
+          "blue": [
+            390,
+            620
+          ]
+        },
+        "concrete": "Sort all four cubes into the left and right zones according to the initial cue pad colors: move the blue and green cubes to the right zone, "
+      }
+    }
+  ]
+}

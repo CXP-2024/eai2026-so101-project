@@ -1,0 +1,280 @@
+{
+  "with_memory": {
+    "M2_HiddenCupRetrieve": {
+      "task": "mem_M2_HiddenCupRetrieve",
+      "success_count": 3,
+      "num_episodes": 5,
+      "success_rate": 0.6,
+      "elapsed_sec": 321.7,
+      "episodes": [
+        {
+          "seed": 0,
+          "success": true,
+          "steps": 233,
+          "subtasks_completed": 0,
+          "env_info": {
+            "target_color": "blue",
+            "target_final_slot": 2,
+            "swaps": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "cup_z": 0.0502,
+            "step": 233,
+            "cue_active": false
+          },
+          "memory": {
+            "keyframes": [
+              0,
+              35,
+              69,
+              108,
+              129
+            ],
+            "ordered_sequence": [],
+            "cue_bindings": {
+              "left_zone": [],
+              "right_zone": []
+            },
+            "init_coords": {
+              "blue": [
+                213,
+                492
+              ],
+              "red": [
+                540,
+                478
+              ],
+              "green": [
+                857,
+                469
+              ]
+            },
+            "concrete": "Pick up the gray cup located in the LEFT ZONE (image-right side) to reveal the blue cube."
+          }
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "steps": 420,
+          "subtasks_completed": 1,
+          "env_info": {
+            "target_color": "red",
+            "target_final_slot": 1,
+            "swaps": [
+              [
+                0,
+                1
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            "cup_z": -0.0,
+            "step": 420,
+            "cue_active": false
+          },
+          "memory": {
+            "keyframes": [
+              0,
+              29,
+              45,
+              70,
+              107,
+              130
+            ],
+            "ordered_sequence": [],
+            "cue_bindings": {
+              "left_zone": [],
+              "right_zone": []
+            },
+            "init_coords": {
+              "red": [
+                215,
+                458
+              ],
+              "green": [
+                525,
+                437
+              ],
+              "blue": [
+                835,
+                441
+              ]
+            },
+            "concrete": "Pick up the gray cup located in the LEFT ZONE (image-right side) to reveal the red cube."
+          }
+        },
+        {
+          "seed": 2,
+          "success": true,
+          "steps": 334,
+          "subtasks_completed": 0,
+          "env_info": {
+            "target_color": "blue",
+            "target_final_slot": 2,
+            "swaps": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "cup_z": 0.0545,
+            "step": 334,
+            "cue_active": false
+          },
+          "memory": {
+            "keyframes": [
+              0,
+              34,
+              65,
+              108,
+              133
+            ],
+            "ordered_sequence": [],
+            "cue_bindings": {
+              "left_zone": [],
+              "right_zone": []
+            },
+            "init_coords": {
+              "blue": [
+                204,
+                503
+              ],
+              "red": [
+                539,
+                421
+              ],
+              "green": [
+                862,
+                447
+              ]
+            },
+            "concrete": "Pick up the gray cup located in the LEFT ZONE (image-right side, x > 650) to reveal the blue cube."
+          }
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "steps": 420,
+          "subtasks_completed": 0,
+          "env_info": {
+            "target_color": "blue",
+            "target_final_slot": 2,
+            "swaps": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "cup_z": -0.0,
+            "step": 420,
+            "cue_active": false
+          },
+          "memory": {
+            "keyframes": [
+              0,
+              35,
+              68,
+              108,
+              129
+            ],
+            "ordered_sequence": [],
+            "cue_bindings": {
+              "left_zone": [],
+              "right_zone": []
+            },
+            "init_coords": {
+              "blue": [
+                212,
+                532
+              ],
+              "green": [
+                540,
+                492
+              ],
+              "red": [
+                858,
+                487
+              ]
+            },
+            "concrete": "Pick up the gray cup located in the LEFT ZONE (image-right side, x > 650) to reveal the blue cube."
+          }
+        },
+        {
+          "seed": 4,
+          "success": true,
+          "steps": 351,
+          "subtasks_completed": 1,
+          "env_info": {
+            "target_color": "blue",
+            "target_final_slot": 1,
+            "swaps": [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            "cup_z": 0.0541,
+            "step": 351,
+            "cue_active": false
+          },
+          "memory": {
+            "keyframes": [
+              0,
+              34,
+              63,
+              99,
+              125,
+              135
+            ],
+            "ordered_sequence": [
+              "red",
+              "green",
+              "blue"
+            ],
+            "cue_bindings": {
+              "left_zone": [],
+              "right_zone": []
+            },
+            "init_coords": {
+              "red": [
+                203,
+                472
+              ],
+              "green": [
+                535,
+                451
+              ],
+              "blue": [
+                876,
+                438
+              ]
+            },
+            "concrete": "Pick up the gray cup located in the MIDDLE ZONE (center of the table) to reveal the blue cube."
+          }
+        }
+      ]
+    }
+  },
+  "memoryless_baseline": {}
+}

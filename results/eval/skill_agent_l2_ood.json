@@ -1,0 +1,561 @@
+{
+  "success_count": 2,
+  "num_episodes": 5,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 820,
+      "subtasks_completed": 4,
+      "subtasks_total": 8,
+      "api_calls": 16,
+      "retries": 3,
+      "replans": 1,
+      "skill_calls": [
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.445,
+            0.609
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 73,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.645,
+            0.625
+          ],
+          "outcome": "advance",
+          "steps": 69,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.39
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.476,
+            0.394
+          ],
+          "outcome": "retry",
+          "steps": 56,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.401,
+            0.409
+          ],
+          "outcome": "retry",
+          "steps": 92,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.397,
+            0.407
+          ],
+          "outcome": "replan",
+          "steps": 80,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.399,
+            0.408
+          ],
+          "outcome": "retry",
+          "steps": 79,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.399,
+            0.41
+          ],
+          "outcome": "advance",
+          "steps": 80,
+          "event": "gripper_close_lift"
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 820,
+      "subtasks_completed": 4,
+      "subtasks_total": 8,
+      "api_calls": 17,
+      "retries": 3,
+      "replans": 1,
+      "skill_calls": [
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.628,
+            0.376
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 92,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.46,
+            0.649
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.39
+          ],
+          "outcome": "advance",
+          "steps": 71,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.479,
+            0.366
+          ],
+          "outcome": "retry",
+          "steps": 56,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.399,
+            0.361
+          ],
+          "outcome": "advance",
+          "steps": 84,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "left",
+          "xy": [
+            0.815,
+            0.61
+          ],
+          "outcome": "replan",
+          "steps": 88,
+          "event": "arm_settled"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.398,
+            0.355
+          ],
+          "outcome": "retry",
+          "steps": 85,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.398,
+            0.361
+          ],
+          "outcome": "retry",
+          "steps": 81,
+          "event": "gripper_close_lift"
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "success": false,
+      "steps": 820,
+      "subtasks_completed": 4,
+      "subtasks_total": 8,
+      "api_calls": 17,
+      "retries": 4,
+      "replans": 1,
+      "skill_calls": [
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.448,
+            0.643
+          ],
+          "outcome": "retry",
+          "steps": 76,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.172,
+            0.458
+          ],
+          "outcome": "advance",
+          "steps": 45,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 70,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.471,
+            0.372
+          ],
+          "outcome": "retry",
+          "steps": 56,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.47,
+            0.381
+          ],
+          "outcome": "advance",
+          "steps": 75,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.39
+          ],
+          "outcome": "advance",
+          "steps": 76,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.642,
+            0.383
+          ],
+          "outcome": "retry",
+          "steps": 56,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.556,
+            0.405
+          ],
+          "outcome": "retry",
+          "steps": 55,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.56,
+            0.406
+          ],
+          "outcome": "advance",
+          "steps": 99,
+          "event": "timeout"
+        },
+        {
+          "tool": "place",
+          "arm": "left",
+          "xy": [
+            0.815,
+            0.61
+          ],
+          "outcome": "replan",
+          "steps": 88,
+          "event": "arm_settled"
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "success": true,
+      "steps": 753,
+      "subtasks_completed": 8,
+      "subtasks_total": 8,
+      "api_calls": 13,
+      "retries": 2,
+      "replans": 0,
+      "skill_calls": [
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.464,
+            0.396
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 74,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.622,
+            0.637
+          ],
+          "outcome": "advance",
+          "steps": 71,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.39
+          ],
+          "outcome": "advance",
+          "steps": 73,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.458,
+            0.609
+          ],
+          "outcome": "retry",
+          "steps": 56,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.46,
+            0.62
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "left",
+          "xy": [
+            0.815,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 75,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.622,
+            0.387
+          ],
+          "outcome": "retry",
+          "steps": 79,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.603,
+            0.394
+          ],
+          "outcome": "advance",
+          "steps": 75,
+          "event": "gripper_close_lift"
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "success": true,
+      "steps": 661,
+      "subtasks_completed": 8,
+      "subtasks_total": 8,
+      "api_calls": 11,
+      "retries": 1,
+      "replans": 0,
+      "skill_calls": [
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.456,
+            0.384
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "left",
+          "xy": [
+            0.815,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 77,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "left",
+          "xy": [
+            0.621,
+            0.394
+          ],
+          "outcome": "advance",
+          "steps": 67,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "place",
+          "arm": "left",
+          "xy": [
+            0.815,
+            0.39
+          ],
+          "outcome": "advance",
+          "steps": 74,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.446,
+            0.648
+          ],
+          "outcome": "retry",
+          "steps": 56,
+          "event": "gripper_close_lift"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.446,
+            0.658
+          ],
+          "outcome": "advance",
+          "steps": 99,
+          "event": "timeout"
+        },
+        {
+          "tool": "place",
+          "arm": "right",
+          "xy": [
+            0.185,
+            0.61
+          ],
+          "outcome": "advance",
+          "steps": 63,
+          "event": "gripper_open_retreat"
+        },
+        {
+          "tool": "pick",
+          "arm": "right",
+          "xy": [
+            0.629,
+            0.636
+          ],
+          "outcome": "advance",
+          "steps": 69,
+          "event": "gripper_close_lift"
+        }
+      ]
+    }
+  ]
+}

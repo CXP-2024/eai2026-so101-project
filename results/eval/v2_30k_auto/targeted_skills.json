@@ -1,0 +1,44 @@
+{
+  "benchmark": "targeted_skills",
+  "cases": [
+    {
+      "case": "outer_free_place_left",
+      "pick_xy": [
+        0.9385,
+        0.603
+      ],
+      "place_xy": [
+        0.75,
+        0.65
+      ],
+      "pick_ok": true,
+      "place_ok": true
+    },
+    {
+      "case": "outer_free_place_right",
+      "pick_xy": [
+        0.128,
+        0.634
+      ],
+      "place_xy": null,
+      "pick_ok": false,
+      "place_ok": false
+    },
+    {
+      "case": "cross_reach_right",
+      "pick_xy": [
+        0.649,
+        0.5025
+      ],
+      "pick_ok": true
+    },
+    {
+      "case": "cross_reach_left",
+      "pick_xy": [
+        0.448,
+        0.4965
+      ],
+      "pick_ok": false
+    }
+  ]
+}

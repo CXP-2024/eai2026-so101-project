@@ -1,0 +1,41 @@
+{
+  "benchmark": "l2_wrapper_v2",
+  "success_count": 3,
+  "num_episodes": 3,
+  "success_rate": 1.0,
+  "mean_subtasks_completed": 7.0,
+  "mean_api_calls": 18.33,
+  "elapsed_sec": 345.8,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": true,
+      "steps": 857,
+      "subtasks_completed": 7,
+      "subtasks_total": 4,
+      "api_calls": 23,
+      "skill_events": 12,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 1,
+      "success": true,
+      "steps": 836,
+      "subtasks_completed": 7,
+      "subtasks_total": 2,
+      "api_calls": 17,
+      "skill_events": 10,
+      "dropped_triggered": null
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "steps": 698,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 15,
+      "skill_events": 9,
+      "dropped_triggered": null
+    }
+  ]
+}

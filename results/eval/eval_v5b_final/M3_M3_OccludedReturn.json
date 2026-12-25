@@ -1,0 +1,265 @@
+{
+  "suite": "M3_OccludedReturn",
+  "pick_ckpt": "vp_moe_pick_v5b_360x480_d384/best.pt",
+  "place_ckpt": "vp_moe_place_v3_360x480_d384/best.pt",
+  "old_cap": 950,
+  "new_cap": 1150,
+  "success_old_cap": 7,
+  "success_new_cap": 10,
+  "num_episodes": 10,
+  "mean_steps": 829.2,
+  "mean_api_calls": 24.1,
+  "elapsed_sec": 4510.5,
+  "episodes": [
+    {
+      "seed": 0,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 645,
+      "subtasks_completed": 6,
+      "api_calls": 15,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.2763270239200272,
+          0.013892890409440528
+        ],
+        "red_dist_to_init": 0.0096,
+        "step": 645,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 1,
+      "success_old_cap": false,
+      "success_new_cap": true,
+      "steps": 1112,
+      "subtasks_completed": 5,
+      "api_calls": 34,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.24995936876730596,
+          -0.048070862072985214
+        ],
+        "red_dist_to_init": 0.0002,
+        "step": 1112,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 2,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 937,
+      "subtasks_completed": 5,
+      "api_calls": 32,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.2550100525965654,
+          0.0009992368768256266
+        ],
+        "red_dist_to_init": 0.0077,
+        "step": 937,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 3,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 814,
+      "subtasks_completed": 6,
+      "api_calls": 22,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.20441286422403993,
+          -0.019681114183446834
+        ],
+        "red_dist_to_init": 0.009,
+        "step": 814,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 4,
+      "success_old_cap": false,
+      "success_new_cap": true,
+      "steps": 1136,
+      "subtasks_completed": 5,
+      "api_calls": 35,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.2934152999931121,
+          -0.024119194514329985
+        ],
+        "red_dist_to_init": 0.0307,
+        "step": 1136,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 5,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 425,
+      "subtasks_completed": 5,
+      "api_calls": 9,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.20039307023816566,
+          -0.023164178345013723
+        ],
+        "red_dist_to_init": 0.0268,
+        "step": 425,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 6,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 632,
+      "subtasks_completed": 5,
+      "api_calls": 20,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.19588958055354347,
+          0.01851372935297077
+        ],
+        "red_dist_to_init": 0.0097,
+        "step": 632,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 7,
+      "success_old_cap": false,
+      "success_new_cap": true,
+      "steps": 977,
+      "subtasks_completed": 7,
+      "api_calls": 26,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.22501662849112253,
+          0.011148741177738335
+        ],
+        "red_dist_to_init": 0.0065,
+        "step": 977,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 8,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 877,
+      "subtasks_completed": 5,
+      "api_calls": 27,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.23878818731227988,
+          -0.023907576783745287
+        ],
+        "red_dist_to_init": 0.0052,
+        "step": 877,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    },
+    {
+      "seed": 9,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 737,
+      "subtasks_completed": 5,
+      "api_calls": 21,
+      "env_info": {
+        "cleared_once": true,
+        "red_init_xy": [
+          0.28103936491828846,
+          0.014276634033413366
+        ],
+        "red_dist_to_init": 0.007,
+        "step": 737,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "middle",
+        "concrete": "First remember the red cube's exact starting spot in the middle zone. Move the red cube to the right zone and the green cube to the left zon"
+      }
+    }
+  ]
+}

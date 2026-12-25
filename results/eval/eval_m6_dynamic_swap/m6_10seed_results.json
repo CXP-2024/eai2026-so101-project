@@ -1,0 +1,304 @@
+{
+  "task": "M6_DynamicSwapPair",
+  "num_seeds": 10,
+  "elapsed_sec": 457.8,
+  "stage1_pair_acc": "10/10",
+  "cup1_trigger_rate": "10/10",
+  "static_memory_baseline_acc": "0/10",
+  "pure_general_vlm_5f_acc": "0/10",
+  "ext_motion_trigger_acc": "10/10",
+  "general_active_masked_mot_acc": "9/10",
+  "e2e_2cup_success": "7/10",
+  "episodes": [
+    {
+      "seed": 100,
+      "gt_init": {
+        "right": "blue",
+        "middle": "green",
+        "left": "blue"
+      },
+      "gt_pair": "blue",
+      "first_zone": "left",
+      "swap": "right->middle",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        534,
+        548
+      ],
+      "mot_pred_zone": "middle",
+      "mot_ok": true,
+      "max_z1": 0.0627,
+      "max_z2": 0.0531,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 273
+    },
+    {
+      "seed": 101,
+      "gt_init": {
+        "right": "green",
+        "middle": "green",
+        "left": "red"
+      },
+      "gt_pair": "green",
+      "first_zone": "right",
+      "swap": "middle->left",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        840,
+        541
+      ],
+      "mot_pred_zone": "left",
+      "mot_ok": true,
+      "max_z1": 0.063,
+      "max_z2": 0.0491,
+      "wrong_cup_opened": false,
+      "e2e_success": false,
+      "total_steps": 593
+    },
+    {
+      "seed": 102,
+      "gt_init": {
+        "right": "green",
+        "middle": "blue",
+        "left": "blue"
+      },
+      "gt_pair": "blue",
+      "first_zone": "left",
+      "swap": "middle->right",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        210,
+        482
+      ],
+      "mot_pred_zone": "right",
+      "mot_ok": true,
+      "max_z1": 0.0681,
+      "max_z2": 0.05,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 436
+    },
+    {
+      "seed": 103,
+      "gt_init": {
+        "right": "blue",
+        "middle": "blue",
+        "left": "red"
+      },
+      "gt_pair": "blue",
+      "first_zone": "right",
+      "swap": "middle->left",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        820,
+        539
+      ],
+      "mot_pred_zone": "left",
+      "mot_ok": true,
+      "max_z1": 0.0728,
+      "max_z2": 0.0144,
+      "wrong_cup_opened": false,
+      "e2e_success": false,
+      "total_steps": 592
+    },
+    {
+      "seed": 104,
+      "gt_init": {
+        "right": "red",
+        "middle": "blue",
+        "left": "blue"
+      },
+      "gt_pair": "blue",
+      "first_zone": "left",
+      "swap": "middle->right",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        230,
+        425
+      ],
+      "mot_pred_zone": "right",
+      "mot_ok": true,
+      "max_z1": 0.0606,
+      "max_z2": 0.0485,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 403
+    },
+    {
+      "seed": 105,
+      "gt_init": {
+        "right": "green",
+        "middle": "green",
+        "left": "red"
+      },
+      "gt_pair": "green",
+      "first_zone": "right",
+      "swap": "middle->left",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        553,
+        436
+      ],
+      "mot_pred_zone": "middle",
+      "mot_ok": false,
+      "max_z1": 0.0692,
+      "max_z2": 0.0749,
+      "wrong_cup_opened": true,
+      "e2e_success": false,
+      "total_steps": 314
+    },
+    {
+      "seed": 106,
+      "gt_init": {
+        "right": "green",
+        "middle": "red",
+        "left": "green"
+      },
+      "gt_pair": "green",
+      "first_zone": "left",
+      "swap": "right->middle",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "right",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        546,
+        535
+      ],
+      "mot_pred_zone": "middle",
+      "mot_ok": true,
+      "max_z1": 0.0489,
+      "max_z2": 0.0578,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 345
+    },
+    {
+      "seed": 107,
+      "gt_init": {
+        "right": "blue",
+        "middle": "blue",
+        "left": "green"
+      },
+      "gt_pair": "blue",
+      "first_zone": "right",
+      "swap": "middle->left",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        813,
+        520
+      ],
+      "mot_pred_zone": "left",
+      "mot_ok": true,
+      "max_z1": 0.0688,
+      "max_z2": 0.0534,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 416
+    },
+    {
+      "seed": 108,
+      "gt_init": {
+        "right": "red",
+        "middle": "red",
+        "left": "green"
+      },
+      "gt_pair": "red",
+      "first_zone": "right",
+      "swap": "middle->left",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        840,
+        539
+      ],
+      "mot_pred_zone": "left",
+      "mot_ok": true,
+      "max_z1": 0.0701,
+      "max_z2": 0.0354,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 336
+    },
+    {
+      "seed": 109,
+      "gt_init": {
+        "right": "blue",
+        "middle": "blue",
+        "left": "green"
+      },
+      "gt_pair": "blue",
+      "first_zone": "right",
+      "swap": "middle->left",
+      "s1_ok": true,
+      "cup1_ok": true,
+      "static_baseline_ok": false,
+      "pure_vlm_5f_ok": false,
+      "pure_vlm_5f_pred": "",
+      "pure_vlm_5f_motion": true,
+      "ext_motion_detected": true,
+      "mot_tracked_xy": [
+        843,
+        522
+      ],
+      "mot_pred_zone": "left",
+      "mot_ok": true,
+      "max_z1": 0.0662,
+      "max_z2": 0.0509,
+      "wrong_cup_opened": false,
+      "e2e_success": true,
+      "total_steps": 277
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "task": "nomem5_M1_FlashCueSort",
+  "success_count": 1,
+  "num_episodes": 5,
+  "success_rate": 0.2,
+  "elapsed_sec": 741.9,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 5,
+      "env_info": {
+        "left_colors": [
+          "blue",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "green"
+        ],
+        "left_ok": false,
+        "right_ok": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "env_info": {
+        "left_colors": [
+          "red",
+          "yellow"
+        ],
+        "right_colors": [
+          "green",
+          "blue"
+        ],
+        "left_ok": false,
+        "right_ok": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "steps": 774,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "blue",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "green"
+        ],
+        "left_ok": true,
+        "right_ok": true,
+        "step": 774,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 3,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "green",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "blue"
+        ],
+        "left_ok": false,
+        "right_ok": false,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 4,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 8,
+      "env_info": {
+        "left_colors": [
+          "green",
+          "yellow"
+        ],
+        "right_colors": [
+          "red",
+          "blue"
+        ],
+        "left_ok": false,
+        "right_ok": false,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    }
+  ]
+}

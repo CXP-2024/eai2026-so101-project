@@ -1,0 +1,114 @@
+{
+  "task": "mem_M4_CountAndStop",
+  "success_count": 3,
+  "num_episodes": 3,
+  "success_rate": 1.0,
+  "elapsed_sec": 299.4,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": true,
+      "steps": 893,
+      "subtasks_completed": 9,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 893,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            438,
+            426
+          ],
+          "blue": [
+            876,
+            481
+          ]
+        },
+        "concrete": "Pick up the red cube initially located at [438, 426] in the middle zone. Move it to the right zone and place it down (visit 1). Pick it up a"
+      }
+    },
+    {
+      "seed": 1,
+      "success": true,
+      "steps": 410,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 410,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            460,
+            620
+          ],
+          "blue": [
+            870,
+            470
+          ]
+        },
+        "concrete": "Pick up the red cube (initially at [460, 620]) and move it to the right zone. Then, move it back to the middle zone. Then, move it back to t"
+      }
+    },
+    {
+      "seed": 2,
+      "success": true,
+      "steps": 1134,
+      "subtasks_completed": 9,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1134,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            549,
+            440
+          ],
+          "blue": [
+            874,
+            486
+          ]
+        },
+        "concrete": "Pick up the red cube (initially at [549, 440]) and move it to the right zone. Return it to the middle zone. Move it to the right zone a seco"
+      }
+    }
+  ]
+}

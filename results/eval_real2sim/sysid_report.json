@@ -1,0 +1,142 @@
+{
+  "right_arm_kinematics_by_task": {
+    "lift": {
+      "n_train": 37,
+      "n_val": 10,
+      "default_val_3d_cm": 1.98,
+      "calib_val_3d_cm": 1.15,
+      "calib_val_xy_cm": 1.06,
+      "calib_val_z_cm": 0.35,
+      "base_pos": [
+        0.0335,
+        -0.1933,
+        0.0139
+      ],
+      "base_yaw_deg": 3.79
+    },
+    "stack": {
+      "n_train": 69,
+      "n_val": 18,
+      "default_val_3d_cm": 1.96,
+      "calib_val_3d_cm": 1.19,
+      "calib_val_xy_cm": 1.13,
+      "calib_val_z_cm": 0.3,
+      "base_pos": [
+        0.031,
+        -0.187,
+        0.0103
+      ],
+      "base_yaw_deg": 1.71
+    },
+    "sort": {
+      "n_train": 76,
+      "n_val": 20,
+      "default_val_3d_cm": 3.4,
+      "calib_val_3d_cm": 1.52,
+      "calib_val_xy_cm": 1.47,
+      "calib_val_z_cm": 0.3,
+      "base_pos": [
+        0.0347,
+        -0.1858,
+        0.0122
+      ],
+      "base_yaw_deg": 5.98
+    }
+  },
+  "left_arm_kinematics": {
+    "n_train": 33,
+    "n_val": 9,
+    "default_val_3d_cm": 4.73,
+    "calib_val_3d_cm": 1.41,
+    "calib_val_xy_cm": 1.34,
+    "calib_val_z_cm": 0.39,
+    "base_pos": [
+      0.0211,
+      0.1461,
+      0.0127
+    ],
+    "base_yaw_deg": 1.11
+  },
+  "servo_dynamics": {
+    "lift_right": {
+      "alpha": [
+        0.188,
+        0.216,
+        0.132,
+        0.203,
+        0.187
+      ],
+      "sag": [
+        0.19,
+        -1.72,
+        -0.35,
+        0.04,
+        -0.01
+      ],
+      "grip_cmd_range_pct": [
+        20.4,
+        45.8
+      ]
+    },
+    "stack_right": {
+      "alpha": [
+        0.182,
+        0.189,
+        0.181,
+        0.162,
+        0.204
+      ],
+      "sag": [
+        -0.11,
+        -2.19,
+        -2.02,
+        0.12,
+        0.17
+      ],
+      "grip_cmd_range_pct": [
+        20.4,
+        48.4
+      ]
+    },
+    "sort_left": {
+      "alpha": [
+        0.222,
+        0.224,
+        0.215,
+        0.223,
+        0.231
+      ],
+      "sag": [
+        -0.56,
+        -1.17,
+        -1.57,
+        -0.53,
+        0.08
+      ],
+      "grip_cmd_range_pct": [
+        1.6,
+        40.5
+      ]
+    },
+    "sort_right": {
+      "alpha": [
+        0.236,
+        0.235,
+        0.215,
+        0.23,
+        0.216
+      ],
+      "sag": [
+        0.22,
+        -0.89,
+        -0.72,
+        -0.13,
+        0.07
+      ],
+      "grip_cmd_range_pct": [
+        20.4,
+        53.5
+      ]
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "model": "GLM-4.5V",
+  "suites": {
+    "l3_seen": {
+      "success_count": 4,
+      "num_episodes": 5,
+      "success_rate": 0.8,
+      "mean_subtasks": 7.6,
+      "mean_api_calls": 11.4,
+      "mean_retries": 2.2,
+      "mean_replans": 0.2,
+      "episodes": [
+        {
+          "seed": 0,
+          "success": true,
+          "steps": 737,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 10,
+          "mean_api_latency_s": 3.202,
+          "tokens": 16410,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": false
+        },
+        {
+          "seed": 1,
+          "success": true,
+          "steps": 710,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 11,
+          "mean_api_latency_s": 2.507,
+          "tokens": 17927,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": false
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "steps": 920,
+          "subtasks_completed": 6,
+          "subtasks_total": 8,
+          "api_calls": 14,
+          "mean_api_latency_s": 5.037,
+          "tokens": 23643,
+          "retries": 2,
+          "replans": 1,
+          "drop_injected": false
+        },
+        {
+          "seed": 3,
+          "success": true,
+          "steps": 736,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 10,
+          "mean_api_latency_s": 3.356,
+          "tokens": 16385,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": false
+        },
+        {
+          "seed": 4,
+          "success": true,
+          "steps": 800,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 12,
+          "mean_api_latency_s": 3.99,
+          "tokens": 19475,
+          "retries": 3,
+          "replans": 0,
+          "drop_injected": false
+        }
+      ]
+    },
+    "l3_ood": {
+      "success_count": 5,
+      "num_episodes": 5,
+      "success_rate": 1.0,
+      "mean_subtasks": 8.0,
+      "mean_api_calls": 11.6,
+      "mean_retries": 2.0,
+      "mean_replans": 0.2,
+      "episodes": [
+        {
+          "seed": 0,
+          "success": true,
+          "steps": 901,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 15,
+          "mean_api_latency_s": 3.491,
+          "tokens": 25200,
+          "retries": 2,
+          "replans": 1,
+          "drop_injected": false
+        },
+        {
+          "seed": 1,
+          "success": true,
+          "steps": 800,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 12,
+          "mean_api_latency_s": 4.738,
+          "tokens": 19482,
+          "retries": 3,
+          "replans": 0,
+          "drop_injected": false
+        },
+        {
+          "seed": 2,
+          "success": true,
+          "steps": 710,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 11,
+          "mean_api_latency_s": 2.758,
+          "tokens": 17969,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": false
+        },
+        {
+          "seed": 3,
+          "success": true,
+          "steps": 736,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 10,
+          "mean_api_latency_s": 4.41,
+          "tokens": 16415,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": false
+        },
+        {
+          "seed": 4,
+          "success": true,
+          "steps": 665,
+          "subtasks_completed": 8,
+          "subtasks_total": 8,
+          "api_calls": 10,
+          "mean_api_latency_s": 3.192,
+          "tokens": 16430,
+          "retries": 1,
+          "replans": 0,
+          "drop_injected": false
+        }
+      ]
+    },
+    "drop_recovery_l1": {
+      "success_count": 4,
+      "num_episodes": 5,
+      "success_rate": 0.8,
+      "mean_subtasks": 3.6,
+      "mean_api_calls": 6.0,
+      "mean_retries": 2.2,
+      "mean_replans": 0.0,
+      "episodes": [
+        {
+          "seed": 0,
+          "success": true,
+          "steps": 434,
+          "subtasks_completed": 4,
+          "subtasks_total": 4,
+          "api_calls": 6,
+          "mean_api_latency_s": 3.408,
+          "tokens": 9961,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": true
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "steps": 440,
+          "subtasks_completed": 2,
+          "subtasks_total": 4,
+          "api_calls": 6,
+          "mean_api_latency_s": 6.337,
+          "tokens": 9954,
+          "retries": 3,
+          "replans": 0,
+          "drop_injected": true
+        },
+        {
+          "seed": 2,
+          "success": true,
+          "steps": 434,
+          "subtasks_completed": 4,
+          "subtasks_total": 4,
+          "api_calls": 6,
+          "mean_api_latency_s": 2.862,
+          "tokens": 9958,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": true
+        },
+        {
+          "seed": 3,
+          "success": true,
+          "steps": 435,
+          "subtasks_completed": 4,
+          "subtasks_total": 4,
+          "api_calls": 6,
+          "mean_api_latency_s": 3.856,
+          "tokens": 9952,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": true
+        },
+        {
+          "seed": 4,
+          "success": true,
+          "steps": 435,
+          "subtasks_completed": 4,
+          "subtasks_total": 4,
+          "api_calls": 6,
+          "mean_api_latency_s": 2.655,
+          "tokens": 9964,
+          "retries": 2,
+          "replans": 0,
+          "drop_injected": true
+        }
+      ]
+    }
+  },
+  "elapsed_s": 1870.2
+}

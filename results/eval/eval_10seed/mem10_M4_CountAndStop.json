@@ -1,0 +1,365 @@
+{
+  "task": "mem10_M4_CountAndStop",
+  "success_count": 4,
+  "num_episodes": 10,
+  "success_rate": 0.4,
+  "elapsed_sec": 1943.1,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 1250,
+      "subtasks_completed": 7,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 1,
+        "last_zone": "middle",
+        "overcounted": false,
+        "step": 1250,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            454,
+            442
+          ],
+          "blue": [
+            866,
+            498
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone (x < 350), then back to the middle zone (350 <= x <= 650), repeating this transfer "
+      }
+    },
+    {
+      "seed": 1,
+      "success": true,
+      "steps": 587,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 587,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            470,
+            590
+          ],
+          "blue": [
+            860,
+            480
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone (start [470, 590]) to the right zone, then return it to the middle zone, and finally move it back to "
+      }
+    },
+    {
+      "seed": 2,
+      "success": false,
+      "steps": 1250,
+      "subtasks_completed": 6,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1250,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            546,
+            434
+          ],
+          "blue": [
+            866,
+            478
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone (x < 350), then back to the middle zone (350 <= x <= 650), repeating this transfer "
+      }
+    },
+    {
+      "seed": 3,
+      "success": false,
+      "steps": 1250,
+      "subtasks_completed": 6,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1250,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            546,
+            418
+          ],
+          "blue": [
+            874,
+            481
+          ]
+        },
+        "concrete": "Pick up the red cube from the middle zone (approx. [546, 418]) and move it to the right zone; repeat this transfer back and forth for a tota"
+      }
+    },
+    {
+      "seed": 4,
+      "success": false,
+      "steps": 1250,
+      "subtasks_completed": 6,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1250,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            580,
+            510
+          ],
+          "blue": [
+            870,
+            510
+          ]
+        },
+        "concrete": "Move the red cube from its initial position at [580, 510] in the middle zone to the right zone (x < 350), then back to the middle zone (350 "
+      }
+    },
+    {
+      "seed": 5,
+      "success": true,
+      "steps": 1026,
+      "subtasks_completed": 9,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1026,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            513,
+            567
+          ],
+          "blue": [
+            868,
+            492
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone (x < 350), then back to the middle zone, repeating this transfer for a total of exa"
+      }
+    },
+    {
+      "seed": 6,
+      "success": true,
+      "steps": 445,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 445,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            490,
+            470
+          ],
+          "blue": [
+            860,
+            490
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone (x < 350), then back to the middle zone, and finally back to the right zone to rest"
+      }
+    },
+    {
+      "seed": 7,
+      "success": false,
+      "steps": 1250,
+      "subtasks_completed": 9,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 2,
+        "last_zone": "middle",
+        "overcounted": false,
+        "step": 1250,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            545,
+            575
+          ],
+          "blue": [
+            855,
+            475
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone and back to the middle zone for a total of exactly 3 visits to the right zone (endi"
+      }
+    },
+    {
+      "seed": 8,
+      "success": false,
+      "steps": 1250,
+      "subtasks_completed": 9,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 2,
+        "last_zone": "middle",
+        "overcounted": false,
+        "step": 1250,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [
+          "red"
+        ],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            486,
+            638
+          ],
+          "blue": [
+            846,
+            501
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone, then back to the middle, then to the right, then back to the middle, and finally t"
+      }
+    },
+    {
+      "seed": 9,
+      "success": true,
+      "steps": 693,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 693,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "ordered_sequence": [],
+        "cue_bindings": {
+          "left_zone": [],
+          "right_zone": []
+        },
+        "init_coords": {
+          "red": [
+            510,
+            440
+          ],
+          "blue": [
+            870,
+            500
+          ]
+        },
+        "concrete": "Move the red cube from the middle zone to the right zone (x < 350), then back to the middle zone, and finally back to the right zone where i"
+      }
+    }
+  ]
+}

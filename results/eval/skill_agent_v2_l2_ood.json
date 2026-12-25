@@ -1,0 +1,1144 @@
+{
+  "success_count": 2,
+  "num_episodes": 5,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 820,
+      "subtasks_completed": 2,
+      "subtasks_total": 8,
+      "api_calls": 23,
+      "retries": 6,
+      "replans": 3,
+      "skill_results": [
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.477,
+              0.3975
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 76,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera confirms the green cube is grasped between the closed gripper jaws (0.22 rad) and lifted off the table."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "left",
+            "target_xy": [
+              0.815,
+              0.61
+            ],
+            "prompt": "left arm: place the green cube in the left zone (front)",
+            "params": {
+              "object_color": "green",
+              "target_zone": "left",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The green cube is clearly resting inside the left zone (image-right), and the left gripper is open and empty."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.6405,
+              0.393
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 79,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left wrist camera shows the blue cube is not between the gripper jaws, and the proprioceptive data confirms the gripper angle (0.56 rad) is fully open, meaning the cube has not been grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.641,
+              0.385
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 70,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is open (0.54 rad) and positioned above the blue cube without grasping it, as confirmed by the wrist camera showing the cube resting on the table."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.641,
+              0.392
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 57,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at 0.08 rad (empty jaw contact) and the blue cube remains resting on the table, not grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.639,
+              0.389
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 57,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at 0.08 rad (empty jaw contact) and the blue cube remains resting on the table, not grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.639,
+              0.3945
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 57,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at an empty jaw angle (0.08 rad) and the blue cube remains resting on the table, indicating it has not been grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.641,
+              0.3895
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 58,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at 0.08 rad (empty jaw contact) and the blue cube remains resting on the table in the middle zone, not grasped or lifted."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.6385,
+              0.3925
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 57,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at 0.08 rad (empty jaw contact) and the blue cube remains resting on the table, indicating it has not been grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.6405,
+              0.391
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 56,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at an empty jaw angle (0.08 rad) and is not holding the blue cube, which remains resting on the table in the middle zone."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.64,
+              0.3915
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 57,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is fully closed at 0.08 rad (empty jaw contact) and is positioned above the blue cube without grasping it, as the cube remains resting on the table."
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 820,
+      "subtasks_completed": 4,
+      "subtasks_total": 8,
+      "api_calls": 16,
+      "retries": 3,
+      "replans": 1,
+      "skill_results": [
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.6275,
+              0.376
+            ],
+            "prompt": "right arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The right wrist camera shows the green cube securely grasped between the closed gripper jaws, and it is lifted above the table surface."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.61
+            ],
+            "prompt": "right arm: place the green cube in the right zone (front)",
+            "params": {
+              "object_color": "green",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 76,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The green cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.79 rad) as confirmed by both visual evidence and proprioception."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.458,
+              0.648
+            ],
+            "prompt": "right arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 67,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The right gripper is closed (0.23 rad) and holding the blue cube, which is lifted above the table surface as seen in the front and wrist views."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.39
+            ],
+            "prompt": "right arm: place the blue cube in the right zone (back)",
+            "params": {
+              "object_color": "blue",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 70,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The blue cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.79 rad)."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.479,
+              0.369
+            ],
+            "prompt": "left arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 56,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is open (0.50 rad) and empty, and the red cube remains resting on the table in the middle zone."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.4125,
+              0.382
+            ],
+            "prompt": "left arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 99,
+          "trigger_event": "timeout",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera clearly shows the red cube grasped between the closed gripper jaws, and the front view confirms it is lifted off the table surface."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "left",
+            "target_xy": [
+              0.815,
+              0.61
+            ],
+            "prompt": "left arm: place the red cube in the left zone (front)",
+            "params": {
+              "object_color": "red",
+              "target_zone": "left",
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 88,
+          "trigger_event": "arm_settled",
+          "verified": false,
+          "failure_mode": "wrong_zone",
+          "reason": "The red cube is still located in the middle zone and has not been moved to the left zone."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.4085,
+              0.3855
+            ],
+            "prompt": "left arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 79,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left wrist camera shows the red cube is not between the gripper jaws, and the proprioceptive data confirms the gripper is open (0.45 rad)."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.4085,
+              0.381
+            ],
+            "prompt": "left arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 76,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left wrist camera shows the red cube resting against a surface with the gripper open (0.59 rad), meaning it is not grasped or lifted."
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "success": false,
+      "steps": 820,
+      "subtasks_completed": 4,
+      "subtasks_total": 8,
+      "api_calls": 19,
+      "retries": 4,
+      "replans": 1,
+      "skill_results": [
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.448,
+              0.643
+            ],
+            "prompt": "right arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 76,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The red cube is still resting flat on the table in the right zone and has not been lifted or grasped by the gripper."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.1725,
+              0.458
+            ],
+            "prompt": "right arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 45,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The red cube is clearly grasped by the right gripper (angle 0.22 rad) and lifted above the table, as seen in the front and wrist camera views."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.61
+            ],
+            "prompt": "right arm: place the red cube in the right zone (front)",
+            "params": {
+              "object_color": "red",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 70,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The red cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.81 rad)."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.471,
+              0.372
+            ],
+            "prompt": "right arm: pick the yellow cube",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 56,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The right gripper is fully closed at 0.08 rad (empty jaw contact) and the yellow cube remains resting on the table in the middle zone, not grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.47,
+              0.3805
+            ],
+            "prompt": "right arm: pick the yellow cube",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 75,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The yellow cube is clearly grasped between the right gripper jaws, lifted off the table surface as confirmed by the front and wrist camera views, with a gripper angle of 0.22 rad indicating a closed grip."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.39
+            ],
+            "prompt": "right arm: place the yellow cube in the right zone (back)",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 76,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The yellow cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.79 rad) as confirmed by the wrist camera and proprioception."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.643,
+              0.384
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 56,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The green cube is still resting on the table in the middle zone and is not grasped by the left gripper."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.5245,
+              0.485
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 55,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is open (0.45 rad) and the green cube is not held between the jaws, as confirmed by the wrist camera showing the cube separated from the gripper."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.525,
+              0.485
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 75,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera clearly shows the green cube grasped between the closed gripper jaws, and the proprioceptive data confirms a gripping angle of 0.35 rad."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "left",
+            "target_xy": [
+              0.815,
+              0.61
+            ],
+            "prompt": "left arm: place the green cube in the left zone (front)",
+            "params": {
+              "object_color": "green",
+              "target_zone": "left",
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 88,
+          "trigger_event": "arm_settled",
+          "verified": false,
+          "failure_mode": "wrong_zone",
+          "reason": "The green cube is currently located in the middle zone, not the target left zone."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.526,
+              0.4775
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera clearly shows the green cube grasped between the closed gripper jaws, and the front view confirms it is lifted above the table surface."
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "success": true,
+      "steps": 652,
+      "subtasks_completed": 8,
+      "subtasks_total": 8,
+      "api_calls": 11,
+      "retries": 1,
+      "replans": 0,
+      "skill_results": [
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.464,
+              0.396
+            ],
+            "prompt": "right arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The red cube is clearly grasped between the right gripper jaws, lifted above the table surface, and the gripper angle (0.22 rad) indicates a closed grip."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.61
+            ],
+            "prompt": "right arm: place the red cube in the right zone (front)",
+            "params": {
+              "object_color": "red",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 74,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The red cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.78 rad)."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.622,
+              0.6375
+            ],
+            "prompt": "right arm: pick the yellow cube",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 71,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The right wrist camera clearly shows the yellow cube grasped between the closed gripper jaws (0.23 rad) and lifted above the table surface."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.39
+            ],
+            "prompt": "right arm: place the yellow cube in the right zone (back)",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 73,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The yellow cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.81 rad)."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.458,
+              0.609
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 56,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The left gripper is open (0.59 rad) and the green cube is not grasped between the jaws."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.459,
+              0.628
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera confirms the green cube is grasped between the closed gripper jaws (0.22 rad) and lifted above the table surface."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "left",
+            "target_xy": [
+              0.815,
+              0.61
+            ],
+            "prompt": "left arm: place the green cube in the left zone (front)",
+            "params": {
+              "object_color": "green",
+              "target_zone": "left",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 75,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The green cube is clearly resting in the left zone (image-right) and the left gripper is open and empty."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.622,
+              0.3865
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 67,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The blue cube is clearly grasped between the left gripper jaws, lifted off the table surface in the middle zone, and the gripper angle (0.21 rad) confirms a closed grip."
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "success": true,
+      "steps": 803,
+      "subtasks_completed": 8,
+      "subtasks_total": 8,
+      "api_calls": 15,
+      "retries": 3,
+      "replans": 0,
+      "skill_results": [
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.4585,
+              0.387
+            ],
+            "prompt": "left arm: pick the green cube",
+            "params": {
+              "object_color": "green",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera shows the green cube securely grasped between the closed gripper jaws (0.23 rad) and lifted above the table surface."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "left",
+            "target_xy": [
+              0.815,
+              0.61
+            ],
+            "prompt": "left arm: place the green cube in the left zone (front)",
+            "params": {
+              "object_color": "green",
+              "target_zone": "left",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 76,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The green cube is clearly resting in the left zone (image-right) and the left gripper is open and empty."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "left",
+            "target_xy": [
+              0.623,
+              0.398
+            ],
+            "prompt": "left arm: pick the blue cube",
+            "params": {
+              "object_color": "blue",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 66,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The left wrist camera confirms the blue cube is securely grasped between the closed gripper jaws (0.22 rad) and lifted above the table surface."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "left",
+            "target_xy": [
+              0.815,
+              0.39
+            ],
+            "prompt": "left arm: place the blue cube in the left zone (back)",
+            "params": {
+              "object_color": "blue",
+              "target_zone": "left",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 74,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The blue cube is clearly resting inside the left zone (image-right), and the left gripper is open and empty (0.83 rad)."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.4465,
+              0.649
+            ],
+            "prompt": "right arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 56,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The red cube is still resting flat on the table in the middle zone and has not been grasped or lifted by the right gripper."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.4465,
+              0.6505
+            ],
+            "prompt": "right arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 55,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The right gripper is open (0.51 rad) and the red cube is not visible between the jaws, indicating it has not been grasped."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.4445,
+              0.6605
+            ],
+            "prompt": "right arm: pick the red cube",
+            "params": {
+              "object_color": "red",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 79,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The red cube is clearly grasped between the closed right gripper jaws (0.19 rad) and lifted above the table surface, as confirmed by the front and wrist camera views."
+        },
+        {
+          "call": {
+            "name": "place",
+            "arm": "right",
+            "target_xy": [
+              0.185,
+              0.61
+            ],
+            "prompt": "right arm: place the red cube in the right zone (front)",
+            "params": {
+              "object_color": "red",
+              "target_zone": "right",
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 66,
+          "trigger_event": "gripper_open_retreat",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The red cube is clearly resting inside the right zone (image-left), and the right gripper is open and empty (0.80 rad) as confirmed by both the overhead view and the wrist camera."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.6315,
+              0.639
+            ],
+            "prompt": "right arm: pick the yellow cube",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "failed",
+          "steps_used": 70,
+          "trigger_event": "gripper_close_lift",
+          "verified": false,
+          "failure_mode": "not_grasped",
+          "reason": "The right gripper is fully closed at 0.12 rad (empty jaw contact) and does not contain the yellow cube, which is visible resting on the table in the left zone."
+        },
+        {
+          "call": {
+            "name": "pick",
+            "arm": "right",
+            "target_xy": [
+              0.583,
+              0.686
+            ],
+            "prompt": "right arm: pick the yellow cube",
+            "params": {
+              "object_color": "yellow",
+              "target_zone": null,
+              "target_object": null
+            }
+          },
+          "status": "ok",
+          "steps_used": 77,
+          "trigger_event": "gripper_close_lift",
+          "verified": true,
+          "failure_mode": "none",
+          "reason": "The right wrist camera clearly shows the yellow cube grasped between the closed gripper jaws, and the proprioceptive data confirms a gripping angle of 0.22 rad."
+        }
+      ]
+    }
+  ]
+}

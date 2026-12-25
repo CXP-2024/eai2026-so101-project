@@ -1,0 +1,245 @@
+{
+  "suite": "M4_CountAndStop",
+  "pick_ckpt": "vp_moe_pick_v5b_360x480_d384/best.pt",
+  "place_ckpt": "vp_moe_place_v3_360x480_d384/best.pt",
+  "old_cap": 1250,
+  "new_cap": 1500,
+  "success_old_cap": 8,
+  "success_new_cap": 9,
+  "num_episodes": 10,
+  "mean_steps": 988.8,
+  "mean_api_calls": 34.3,
+  "elapsed_sec": 5017.7,
+  "episodes": [
+    {
+      "seed": 0,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 716,
+      "subtasks_completed": 9,
+      "api_calls": 18,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 716,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 1,
+      "success_old_cap": false,
+      "success_new_cap": false,
+      "steps": 1500,
+      "subtasks_completed": 6,
+      "api_calls": 95,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 1,
+        "last_zone": "middle",
+        "overcounted": false,
+        "step": 1500,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 2 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 2,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 969,
+      "subtasks_completed": 9,
+      "api_calls": 29,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 969,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 3,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 1178,
+      "subtasks_completed": 10,
+      "api_calls": 35,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1178,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 4,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 847,
+      "subtasks_completed": 9,
+      "api_calls": 24,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 847,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 5,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 906,
+      "subtasks_completed": 9,
+      "api_calls": 27,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 906,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 6,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 531,
+      "subtasks_completed": 5,
+      "api_calls": 15,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 531,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 2 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 7,
+      "success_old_cap": false,
+      "success_new_cap": true,
+      "steps": 1259,
+      "subtasks_completed": 9,
+      "api_calls": 38,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 1259,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 8,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 995,
+      "subtasks_completed": 9,
+      "api_calls": 30,
+      "env_info": {
+        "target_count": 3,
+        "right_visits": 3,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 995,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 3 visits to the right zone (middle -> right -> m"
+      }
+    },
+    {
+      "seed": 9,
+      "success_old_cap": true,
+      "success_new_cap": true,
+      "steps": 987,
+      "subtasks_completed": 6,
+      "api_calls": 32,
+      "env_info": {
+        "target_count": 2,
+        "right_visits": 2,
+        "last_zone": "right",
+        "overcounted": false,
+        "step": 987,
+        "cue_active": false
+      },
+      "memory": {
+        "keyframes": [
+          0
+        ],
+        "final_target_zone": "right",
+        "concrete": "Transfer the red cube back and forth between the middle zone and the right zone for exactly 2 visits to the right zone (middle -> right -> m"
+      }
+    }
+  ]
+}

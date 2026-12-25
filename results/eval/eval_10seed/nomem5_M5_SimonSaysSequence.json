@@ -1,0 +1,116 @@
+{
+  "task": "nomem5_M5_SimonSaysSequence",
+  "success_count": 0,
+  "num_episodes": 5,
+  "success_rate": 0.0,
+  "elapsed_sec": 525.7,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "env_info": {
+        "target_seq": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "moved_order": [
+          "red",
+          "yellow",
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 5,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "blue",
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 2,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "blue",
+          "red"
+        ],
+        "moved_order": [
+          "red",
+          "blue",
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 3,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 3,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "blue",
+          "green"
+        ],
+        "moved_order": [
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    },
+    {
+      "seed": 4,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 7,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "red",
+          "green"
+        ],
+        "moved_order": [
+          "green",
+          "yellow",
+          "red"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "memory": {}
+    }
+  ]
+}

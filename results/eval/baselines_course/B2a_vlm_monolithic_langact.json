@@ -1,0 +1,104 @@
+{
+  "l2_ood": {
+    "benchmark": "B2a_vlm_monolithic_langact_l2",
+    "success_count": 0,
+    "num_episodes": 5,
+    "success_rate": 0.0,
+    "mean_subtasks_completed": 1.6,
+    "mean_api_calls": 33.0,
+    "elapsed_sec": 894.0,
+    "episodes": [
+      {
+        "seed": 0,
+        "success": false,
+        "steps": 950,
+        "subtasks_completed": 0,
+        "subtasks_total": 8,
+        "api_calls": 35,
+        "skill_events": 14,
+        "dropped_triggered": null
+      },
+      {
+        "seed": 1,
+        "success": false,
+        "steps": 950,
+        "subtasks_completed": 1,
+        "subtasks_total": 8,
+        "api_calls": 36,
+        "skill_events": 15,
+        "dropped_triggered": null
+      },
+      {
+        "seed": 2,
+        "success": false,
+        "steps": 950,
+        "subtasks_completed": 0,
+        "subtasks_total": 8,
+        "api_calls": 35,
+        "skill_events": 14,
+        "dropped_triggered": null
+      },
+      {
+        "seed": 3,
+        "success": false,
+        "steps": 950,
+        "subtasks_completed": 3,
+        "subtasks_total": 8,
+        "api_calls": 30,
+        "skill_events": 13,
+        "dropped_triggered": null
+      },
+      {
+        "seed": 4,
+        "success": false,
+        "steps": 950,
+        "subtasks_completed": 4,
+        "subtasks_total": 6,
+        "api_calls": 29,
+        "skill_events": 13,
+        "dropped_triggered": null
+      }
+    ]
+  },
+  "l3_ood": {
+    "benchmark": "B2a_vlm_monolithic_langact_l3",
+    "success_count": 0,
+    "num_episodes": 3,
+    "success_rate": 0.0,
+    "mean_subtasks_completed": 2.33,
+    "mean_api_calls": 46.33,
+    "elapsed_sec": 738.0,
+    "episodes": [
+      {
+        "seed": 0,
+        "success": false,
+        "steps": 1350,
+        "subtasks_completed": 3,
+        "subtasks_total": 4,
+        "api_calls": 44,
+        "skill_events": 18,
+        "dropped_triggered": null
+      },
+      {
+        "seed": 1,
+        "success": false,
+        "steps": 1350,
+        "subtasks_completed": 3,
+        "subtasks_total": 8,
+        "api_calls": 47,
+        "skill_events": 20,
+        "dropped_triggered": null
+      },
+      {
+        "seed": 2,
+        "success": false,
+        "steps": 1350,
+        "subtasks_completed": 1,
+        "subtasks_total": 8,
+        "api_calls": 48,
+        "skill_events": 20,
+        "dropped_triggered": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "task": "mem_M2_HiddenCupRetrieve",
+  "success_count": 0,
+  "num_episodes": 1,
+  "success_rate": 0.0,
+  "elapsed_sec": 112.7,
+  "episodes": [
+    {
+      "seed": 4,
+      "success": false,
+      "steps": 420,
+      "subtasks_completed": 0,
+      "env_info": {
+        "target_color": "blue",
+        "target_final_slot": 1,
+        "swaps": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "cup_z": -0.0,
+        "step": 420,
+        "cue_active": false
+      },
+      "memory": {}
+    }
+  ]
+}

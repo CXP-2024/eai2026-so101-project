@@ -1,0 +1,70 @@
+{
+  "with_memory": {
+    "M2_HiddenCupRetrieve": {
+      "task": "mem_M2_HiddenCupRetrieve",
+      "success_count": 1,
+      "num_episodes": 1,
+      "success_rate": 1.0,
+      "elapsed_sec": 31.3,
+      "episodes": [
+        {
+          "seed": 3,
+          "success": true,
+          "steps": 213,
+          "subtasks_completed": 0,
+          "env_info": {
+            "target_color": "blue",
+            "target_final_slot": 2,
+            "swaps": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "cup_z": 0.0505,
+            "step": 213,
+            "cue_active": false
+          },
+          "memory": {
+            "keyframes": [
+              0,
+              35,
+              69,
+              108,
+              129
+            ],
+            "ordered_sequence": [
+              "blue",
+              "green",
+              "red"
+            ],
+            "cue_bindings": {
+              "left_zone": [],
+              "right_zone": []
+            },
+            "init_coords": {
+              "blue": [
+                213,
+                465
+              ],
+              "green": [
+                540,
+                437
+              ],
+              "red": [
+                849,
+                423
+              ]
+            },
+            "concrete": "VERIFIED TARGET LOCATION: 'blue' is now in the LEFT ZONE (tracked map: blue->LEFT ZONE, green->RIGHT ZONE, red->MIDDLE ZONE). Use the left a"
+          }
+        }
+      ]
+    }
+  },
+  "memoryless_baseline": {}
+}

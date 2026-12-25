@@ -1,0 +1,42 @@
+{
+  "lift_noaug": {
+    "task": "lift",
+    "checkpoint": "outputs/runs/real_act_lift_noaug_360x480_d384/best.pt",
+    "num_val_episodes": 5,
+    "num_eval_windows": 60,
+    "clean_h16_mae": 3.565,
+    "clean_pct_range": 1.78,
+    "perturbed_h16_mae": 4.739,
+    "perturbed_pct_range": 2.37
+  },
+  "lift_aug": {
+    "task": "lift",
+    "checkpoint": "outputs/runs/real_act_lift_aug_360x480_d384/best.pt",
+    "num_val_episodes": 5,
+    "num_eval_windows": 60,
+    "clean_h16_mae": 4.324,
+    "clean_pct_range": 2.16,
+    "perturbed_h16_mae": 4.297,
+    "perturbed_pct_range": 2.15
+  },
+  "sort_noaug": {
+    "task": "sort",
+    "checkpoint": "outputs/runs/real_act_sort_noaug_360x480_d384/best.pt",
+    "num_val_episodes": 10,
+    "num_eval_windows": 120,
+    "clean_h16_mae": 4.16,
+    "clean_pct_range": 2.08,
+    "perturbed_h16_mae": 5.389,
+    "perturbed_pct_range": 2.69
+  },
+  "sort_aug": {
+    "task": "sort",
+    "checkpoint": "outputs/runs/real_act_sort_aug_360x480_d384/best.pt",
+    "num_val_episodes": 10,
+    "num_eval_windows": 120,
+    "clean_h16_mae": 3.815,
+    "clean_pct_range": 1.91,
+    "perturbed_h16_mae": 3.884,
+    "perturbed_pct_range": 1.94
+  }
+}
