@@ -29,7 +29,14 @@ from eai_so101.skills import (
     SkillResult,
 )
 from eai_so101.vlm.client import ParateraVLMClient
-from eai_so101.vlm.memory import VisualKeyframeMemory, WorkingMemory, extract_working_memory_vlm
+from eai_so101.vlm.memory import (
+    VisualKeyframeMemory,
+    WorkingMemory,
+    _coord_x_to_zone,
+    detect_external_motion,
+    extract_working_memory_vlm,
+    track_mid_episode_motion,
+)
 from eai_so101.vlm.monitor import EventTriggeredMonitor
 from eai_so101.vlm.planner import VLMPlanner
 from eai_so101.vlm.schema import SubgoalStep, TaskPlan
@@ -109,12 +116,15 @@ class EmbodiedSkillAgent:
         free_place_mode: str = "auto",
         retract_on_retry: str = "only_when_needed",
         enable_memory: bool = True,
+        enable_mid_episode_mot: bool = True,
     ) -> None:
         self.registry = registry
         self.client = vlm_client
         self.free_place_mode = free_place_mode
         self.retract_on_retry = retract_on_retry
         self.enable_memory = enable_memory
+        self.enable_mid_episode_mot = enable_mid_episode_mot
+        self._exec_motion_frames: list[np.ndarray] = []
         self.kf_memory = VisualKeyframeMemory()
         self.working_memory: WorkingMemory | None = None
         self._obs_step: int = 0
@@ -164,6 +174,7 @@ class EmbodiedSkillAgent:
         free_place_mode: str = "auto",
         retract_on_retry: str = "only_when_needed",
         enable_memory: bool = True,
+        enable_mid_episode_mot: bool = True,
     ) -> EmbodiedSkillAgent:
         """Convenience constructor building the default Pick + Place + Retract registry."""
         registry = build_default_skill_registry(
@@ -184,6 +195,7 @@ class EmbodiedSkillAgent:
             free_place_mode=free_place_mode,
             retract_on_retry=retract_on_retry,
             enable_memory=enable_memory,
+            enable_mid_episode_mot=enable_mid_episode_mot,
         )
 
     def reset(self, **kwargs: Any) -> None:
@@ -206,6 +218,7 @@ class EmbodiedSkillAgent:
         self.kf_memory.reset()
         self.working_memory = None
         self._obs_step = 0
+        self._exec_motion_frames = []
 
     def current_step(self) -> SubgoalStep | None:
         if 0 <= self.step_idx < len(self.steps):
@@ -731,6 +744,47 @@ class EmbodiedSkillAgent:
             self._cube_boxes_norm = {}
             self.monitor.reset_subgoal(keep_retries=False)
 
+    def _update_memory_from_mid_episode_motion(self, active_zone: str) -> bool:
+        """Detect external object motion outside `active_zone` during skill execution and
+        update working-memory coordinates and remaining plan steps (zero-op on static scenes)."""
+        frames = self._exec_motion_frames
+        self._exec_motion_frames = []
+        if (
+            not self.enable_memory
+            or not self.enable_mid_episode_mot
+            or self.working_memory is None
+            or len(frames) < 6
+            or not self.working_memory.initial_object_coords_1000
+        ):
+            return False
+        if not detect_external_motion(frames, active_zone=active_zone):
+            return False
+
+        coords = dict(self.working_memory.initial_object_coords_1000)
+        old_zones = {k: _coord_x_to_zone(v[0]) for k, v in coords.items()}
+        tracked = track_mid_episode_motion(frames, active_zone=active_zone, initial_coords_1000=coords)
+        if not tracked:
+            return False
+
+        moved_zone_map: dict[str, str] = {}
+        for k, (nx, ny) in tracked.items():
+            nz = _coord_x_to_zone(nx)
+            self.working_memory.initial_object_coords_1000[k] = [float(nx), float(ny)]
+            oz = old_zones.get(k)
+            if oz is not None and nz != oz and oz != active_zone:
+                moved_zone_map[oz] = nz
+                self.working_memory.event_log.append(f"[MID-MOT] {k}: {oz} -> {nz}")
+
+        if moved_zone_map:
+            for rem in self.steps[self.step_idx + 1 :]:
+                if rem.from_zone in moved_zone_map:
+                    new_z = moved_zone_map[rem.from_zone]
+                    old_z = rem.from_zone
+                    rem.from_zone = new_z
+                    if rem.subtask_prompt and old_z in rem.subtask_prompt:
+                        rem.subtask_prompt = rem.subtask_prompt.replace(old_z, new_z)
+        return bool(moved_zone_map)
+
     def get_step_action(self, obs: dict[str, Any]) -> np.ndarray:
         """Execute one 20 Hz step of the Embodied Skill Agent."""
         home12 = np.concatenate([ARM_HOME_QPOS, ARM_HOME_QPOS]).astype(np.float32)
@@ -769,6 +823,16 @@ class EmbodiedSkillAgent:
                 # Precondition failed -> immediately execute first step of retraction
                 return self.get_step_action(obs)
 
+        # 2b. Lightweight execution-time frame sampling for external-motion MOT (M6)
+        if (
+            self.enable_memory
+            and self.enable_mid_episode_mot
+            and self.working_memory is not None
+            and self.working_memory.initial_object_coords_1000
+            and (self.steps_in_current % 2 == 0)
+        ):
+            self._exec_motion_frames.append(obs["images"]["front"].copy())
+
         # 3. Monitor proprioceptive events and verify Tool Observation via VLM
         decision = self.monitor.observe_step(obs, cur)
         assert self._active_call is not None and self._active_skill is not None
@@ -790,6 +854,8 @@ class EmbodiedSkillAgent:
                 self._cube_boxes_norm.pop(cur.object_color.lower().strip(), None)
             if self.working_memory is not None:
                 self.working_memory.event_log.append(f"[{len(self.completed_steps)}] {cur.subtask_prompt}")
+                active_zone = (cur.from_zone or cur.target_zone or ("right" if cur.arm == "right" else "left"))
+                self._update_memory_from_mid_episode_motion(active_zone)
             self.step_idx += 1
             self.steps_in_current = 0
             self._active_step_key = None

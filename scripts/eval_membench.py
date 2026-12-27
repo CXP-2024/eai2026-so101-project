@@ -13,6 +13,7 @@ import tyro
 
 from eai_so101.envs.membench import (
     CountAndStopEnv,
+    DynamicSwapPairEnv,
     FlashCueSortEnv,
     HiddenCupRetrieveEnv,
     OccludedReturnEnv,
@@ -127,6 +128,7 @@ def main(
         ("M3_OccludedReturn", OccludedReturnEnv, 950),
         ("M4_CountAndStop", CountAndStopEnv, 1250),
         ("M5_SimonSaysSequence", SimonSaysSequenceEnv, 950),
+        ("M6_DynamicSwapPair", DynamicSwapPairEnv, 650),
     ]
     selected = [t for t in all_tasks if only == "all" or only.lower() in t[0].lower()]
 
