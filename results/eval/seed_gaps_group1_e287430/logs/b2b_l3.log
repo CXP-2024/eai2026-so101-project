@@ -1,0 +1,15 @@
+=== START WORKER: b2b_l3 -> /efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/outputs/eval/seed_gaps_group1_e287430 ===
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  43%|████▎     | 86/199 [00:00<00:00, 789.75it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 1730.21it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[B2b_vlm_lang_moe_novp_l3_ood] seed=0 success=False steps=1350/1350 sub=1/8 calls=47 running=0/1 (462.5s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=1 success=False steps=1350/1350 sub=0/8 calls=52 running=0/2 (485.5s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=2 success=False steps=1350/1350 sub=1/8 calls=49 running=0/3 (495.4s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=3 success=False steps=1350/1350 sub=2/8 calls=45 running=0/4 (499.5s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=4 success=False steps=1350/1350 sub=0/8 calls=47 running=0/5 (452.4s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=5 success=False steps=1350/1350 sub=1/7 calls=48 running=0/6 (435.9s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=6 success=False steps=1350/1350 sub=4/6 calls=41 running=0/7 (394.4s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=7 success=False steps=1350/1350 sub=1/8 calls=47 running=0/8 (348.6s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=8 success=False steps=1350/1350 sub=0/8 calls=49 running=0/9 (369.5s)
+[B2b_vlm_lang_moe_novp_l3_ood] seed=9 success=False steps=1350/1350 sub=2/6 calls=48 running=0/10 (357.9s)
+=== WORKER DONE: b2b_l3 ===

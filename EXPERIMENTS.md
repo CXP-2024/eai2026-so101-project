@@ -245,3 +245,22 @@ export HF_HUB_OFFLINE=1
 | **`Lift`** (`50 eps`) | **`45 / 50 (90.0%)`** | **`45 / 50 (90.0%)`** | **`9 / 10 (90.0%)`**（`mean_d = 0.66 cm`，较旧版 ResNet-18 `2/10` 提升 `4.5×`） | `0/15 STUCK`，`cos_sim = +0.835` (`DELTA`) / `+0.882` (`ABS`) |
 | **`Stack`** (`98 clean eps`) | **`47 / 98 (48.0%)`**（抓起 `88/98`） | **`31 / 98 (31.6%)`**（抓起 `91/98`） | `ABS`: `0/10` 叠稳（`4/10` 抓起，移至绿块上方 `0.6–0.8 cm`）；`DELTA`: `2/10`（20 局 `2/20`，`8/20` 抓起） | `0/15 STUCK`，`cos_sim = +0.921` |
 | **`Sort`** (`98 clean eps`) | **`49 / 98 (50.0%)`**（红 `77/98`，绿 `64/98`） | **`28 / 98 (28.6%)`**（红 `70/98`，绿 `41/98`） | `ABS`: `0/10` 全成（右臂红块入区 `2/10`）；`DELTA`: `0/10`（`0/10`） | `0/15 STUCK`，`cos_sim = +0.913` |
+
+---
+
+## 10. 最终展示用全量 10-Seed 补齐（Group 1，seeds 0–9 @ `e287430`）
+
+为保证最终展示（`outputs/slides_2026-12-30/slides.{html,pdf}`）中所有基线与消融均为严格统一版本的 `10-seed`（`seeds 0–9`）口径，我们在冻结版本 `e287430` 上对全部 10 项展示实验重新完成了 10 种子全量评测（共 100 局），原始逐回合 JSON 与日志归档于 [`results/eval/seed_gaps_group1_e287430/`](results/eval/seed_gaps_group1_e287430/)：
+
+| # | 方法 / 配置 | 任务 | 旧结果 | **10-Seed 最终结果** | 平均 VLM 调用 | 原始结果文件 |
+|---:|---|---|---:|---:|---:|---|
+| 1 | `B2a`：VLM + 单一文本策略 (`lang_act_atomic`) | `LongSort L2-OOD` (`950`) | `0/5` | **`0 / 10 (0.0%)`** | `33.4` | `b2a_l2.json` |
+| 2 | `B2a`：VLM + 单一文本策略 (`lang_act_atomic`) | `LongSort L3-OOD` (`1350`) | `0/3` | **`0 / 10 (0.0%)`** | `48.4` | `b2a_l3.json` |
+| 3 | `B2b`：VLM + 纯文本 Pick/Place (`moe_novp`) | `LongSort L2-OOD` (`950`) | `1/5` | **`1 / 10 (10.0%)`** | `32.6` | `b2b_l2.json` |
+| 4 | `B2b`：VLM + 纯文本 Pick/Place (`moe_novp`) | `LongSort L3-OOD` (`1350`) | `0/3` | **`0 / 10 (0.0%)`** | `47.3` | `b2b_l3.json` |
+| 5 | 无记忆基线 (`v5b + v3`, `enable_memory=False`) | `MemBench M1 FlashCueSort` (`950`) | `1/5` | **`2 / 10 (20.0%)`** | — | `nomem_M1_FlashCueSort.json` |
+| 6 | 无记忆基线 (`v5b + v3`, `enable_memory=False`) | `MemBench M5 SimonSaysSequence` (`950`) | `0/5` | **`0 / 10 (0.0%)`** | — | `nomem_M5_SimonSaysSequence.json` |
+| 7 | 最终神经智能体 (`v5b + v3`)，空中强制松爪扰动 | `Drop-Recovery L1` (`650`) | `2/5` | **`5 / 10 (50.0%)`** | `15.2` | `drop_recovery_l1.json` |
+| 8 | 期中规划器，去腕部相机 (`ab_no_wrist`) | `LongSort L2-OOD` | `0/3` | **`1 / 10 (10.0%)`** | `11.8` | `midterm_ab_no_wrist.json` |
+| 9 | 期中规划器，每 25 步定期轮询 (`ab_periodic_25`) | `LongSort L2-OOD` | `0/3` | **`0 / 10 (0.0%)`** | `31.0` | `midterm_ab_periodic_25.json` |
+| 10 | 期中规划器，事件触发默认版 (`Ours_closed_loop`) | `LongSort L2-OOD` | `5/5` | **`8 / 10 (80.0%)`** | **`9.3`**（**-70.0%**） | `midterm_Ours_closed_loop.json` |

@@ -1,0 +1,234 @@
+{
+  "task": "nomem_M5_SimonSaysSequence",
+  "commit": "e287430",
+  "enable_memory": false,
+  "memoryless_skip_cue": true,
+  "max_steps": 950,
+  "success_count": 0,
+  "num_episodes": 10,
+  "success_rate": 0.0,
+  "elapsed_sec": 2013.0,
+  "episodes": [
+    {
+      "seed": 0,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "api_calls": 10,
+      "env_info": {
+        "target_seq": [
+          "blue",
+          "red",
+          "green"
+        ],
+        "moved_order": [
+          "red",
+          "yellow",
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 230.0
+    },
+    {
+      "seed": 1,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 4,
+      "api_calls": 25,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "red",
+          "green"
+        ],
+        "order_violated": false,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 290.1
+    },
+    {
+      "seed": 2,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 7,
+      "api_calls": 13,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "blue",
+          "red"
+        ],
+        "moved_order": [
+          "red",
+          "blue",
+          "yellow"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 199.9
+    },
+    {
+      "seed": 3,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "api_calls": 14,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "blue",
+          "green"
+        ],
+        "moved_order": [
+          "green",
+          "blue",
+          "yellow"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 205.6
+    },
+    {
+      "seed": 4,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "api_calls": 20,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "red",
+          "green"
+        ],
+        "moved_order": [
+          "green",
+          "blue",
+          "yellow"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 200.3
+    },
+    {
+      "seed": 5,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 3,
+      "api_calls": 31,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 230.1
+    },
+    {
+      "seed": 6,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 3,
+      "api_calls": 10,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "yellow",
+          "green"
+        ],
+        "moved_order": [
+          "yellow"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 195.1
+    },
+    {
+      "seed": 7,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 2,
+      "api_calls": 28,
+      "env_info": {
+        "target_seq": [
+          "red",
+          "blue",
+          "green"
+        ],
+        "moved_order": [
+          "green"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 164.3
+    },
+    {
+      "seed": 8,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 5,
+      "api_calls": 21,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "green",
+          "blue"
+        ],
+        "moved_order": [
+          "blue",
+          "red"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 143.2
+    },
+    {
+      "seed": 9,
+      "success": false,
+      "steps": 950,
+      "subtasks_completed": 6,
+      "api_calls": 20,
+      "env_info": {
+        "target_seq": [
+          "yellow",
+          "red",
+          "blue"
+        ],
+        "moved_order": [
+          "green",
+          "red"
+        ],
+        "order_violated": true,
+        "step": 950,
+        "cue_active": false
+      },
+      "elapsed_sec": 154.3
+    }
+  ]
+}

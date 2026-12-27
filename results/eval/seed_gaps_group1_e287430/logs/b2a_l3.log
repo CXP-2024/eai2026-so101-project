@@ -1,0 +1,15 @@
+=== START WORKER: b2a_l3 -> /efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/outputs/eval/seed_gaps_group1_e287430 ===
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  43%|████▎     | 85/199 [00:00<00:00, 792.02it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 1745.09it/s]
+/efm-vepfs/group-jt/intern/pcx/eai2026-so101-project/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[B2a_vlm_monolithic_langact_l3_ood] seed=0 success=False steps=1350/1350 sub=0/8 calls=49 running=0/1 (492.9s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=1 success=False steps=1350/1350 sub=3/8 calls=47 running=0/2 (476.8s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=2 success=False steps=1350/1350 sub=2/6 calls=45 running=0/3 (475.8s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=3 success=False steps=1350/1350 sub=1/8 calls=46 running=0/4 (506.6s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=4 success=False steps=1350/1350 sub=1/6 calls=50 running=0/5 (510.2s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=5 success=False steps=1350/1350 sub=0/8 calls=52 running=0/6 (477.3s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=6 success=False steps=1350/1350 sub=1/9 calls=49 running=0/7 (422.2s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=7 success=False steps=1350/1350 sub=2/6 calls=47 running=0/8 (350.6s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=8 success=False steps=1350/1350 sub=0/8 calls=50 running=0/9 (351.3s)
+[B2a_vlm_monolithic_langact_l3_ood] seed=9 success=False steps=1350/1350 sub=0/8 calls=49 running=0/10 (384.8s)
+=== WORKER DONE: b2a_l3 ===
