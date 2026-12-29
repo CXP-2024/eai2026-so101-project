@@ -762,7 +762,7 @@ class EmbodiedSkillAgent:
 
         coords = dict(self.working_memory.initial_object_coords_1000)
         old_zones = {k: _coord_x_to_zone(v[0]) for k, v in coords.items()}
-        tracked = track_mid_episode_motion(frames, active_zone=active_zone, initial_coords_1000=coords)
+        tracked = track_mid_episode_motion(frames, tracked_coords_1000=coords, active_zone=active_zone)
         if not tracked:
             return False
 
