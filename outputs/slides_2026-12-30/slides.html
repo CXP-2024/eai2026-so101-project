@@ -80,7 +80,16 @@ p{font-size:28px;line-height:1.4}
 </div>
 </div>
 </section>
-<section data-n="2" id="problem" class="c" data-transition="fade">
+<section data-n="2" id="basics" class="c" data-transition="fade">
+<h2>All three basic tasks pass the course’s 50% bar</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;margin-top:44px">
+<div><video class="shot scr" src="media/lift.mp4" poster="media/lift.jpg" aria-label="Lift rollout: the right arm raises a red cube" style="width:528px;height:396px;object-fit:cover" muted loop playsinline></video><img class="prt shot" src="media/lift.jpg" alt="Lift rollout: the right arm raises a red cube" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:24px">Lift</h3><p style="margin-top:4px">Raise the red cube by 5 cm.</p><div style="display:flex;gap:28px;align-items:center;margin-top:24px"><p class="big">98%</p><p>49 of 50 runs<br>SmolVLA: 3 of 15</p></div></div>
+<div><video class="shot scr" src="media/stack.mp4" poster="media/stack.jpg" aria-label="Stack rollout: the right arm places a red cube on a green cube" style="width:528px;height:396px;object-fit:cover" muted loop playsinline></video><img class="prt shot" src="media/stack.jpg" alt="Stack rollout: the right arm places a red cube on a green cube" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:24px">Stack</h3><p style="margin-top:4px">Put the red cube on the green one.</p><div style="display:flex;gap:28px;align-items:center;margin-top:24px"><p class="big">82%</p><p>41 of 50 runs<br>SmolVLA: 0 of 15</p></div></div>
+<div><video class="shot scr" src="media/sort.mp4" poster="media/sort.jpg" aria-label="Sort rollout: a red cube in the right zone while a green cube waits in the middle" style="width:528px;height:396px;object-fit:cover" muted loop playsinline></video><img class="prt shot" src="media/sort.jpg" alt="Sort rollout: a red cube in the right zone while a green cube waits in the middle" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:24px">Sort</h3><p style="margin-top:4px">Move each cube to its own side.</p><div style="display:flex;gap:28px;align-items:center;margin-top:24px"><p class="big">58%</p><p>29 of 50 runs<br>SmolVLA: 0 of 15</p></div></div>
+</div>
+<p class="src">One small ACT policy per task, in simulation, on unseen seeds. SmolVLA: 1,500 fine-tuning steps. Clips are sped up.</p>
+</section>
+<section data-n="3" id="problem" class="c" data-transition="fade">
 <h2>Long tasks need memory and recovery</h2>
 <div style="display:flex;gap:80px;margin-top:48px;height:630px">
 <div style="width:720px;box-sizing:border-box;padding:40px;background:#E5E4DD;display:flex;flex-direction:column;justify-content:space-between">
@@ -94,7 +103,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 </div>
 </section>
-<section data-n="3" id="related" class="c" data-transition="fade">
+<section data-n="4" id="related" class="c" data-transition="fade">
 <h2>We build on three lines of work</h2>
 <table class="tbl tbl3" style="margin-top:64px;width:1664px;font-size:34px;color:#43464F">
 <tr><th style="width:25%;text-align:left">Line of work</th><th style="width:37%;text-align:left">Examples</th><th style="width:38%;text-align:left">What we take further</th></tr>
@@ -103,7 +112,7 @@ p{font-size:28px;line-height:1.4}
 <tr><td><b>Manipulation benchmarks</b></td><td>CALVIN, LIBERO, MIKASA, RoboMME</td><td>LongSort and MemBench: long tasks that depend on memory, on the course’s table</td></tr>
 </table>
 </section>
-<section data-n="4" id="loop" class="c" data-transition="fade">
+<section data-n="5" id="loop" class="c" data-transition="fade">
 <h2>The agent runs a four-stage loop</h2>
 <div class="stage show" style="left:128px;--i:0"><div class="pic"><img src="media/step1.jpg" alt="Key frame with coloured pads outlined in the outer zones" style="width:356px;height:212px;object-fit:cover"><svg width="356" height="212" viewBox="0 0 712 424" aria-hidden="true"><g fill="none" stroke="#B3127E" stroke-width="10"><rect x="16" y="246" width="180" height="106"/><rect x="544" y="246" width="162" height="106"/></g></svg></div><div class="in"><h3>1. Remember</h3><p class="txt">Save cues as key frames, track hidden objects</p><p class="tag">VLM + tracker</p></div></div>
 <div class="stage show" style="left:564px;--i:1"><div class="pic"><img src="media/step2.jpg" alt="Four cubes numbered in the order they will be moved, with a box around the first" style="width:356px;height:212px;object-fit:cover"><svg width="356" height="212" viewBox="0 0 712 424" aria-hidden="true"><rect x="120" y="228" width="170" height="170" fill="none" stroke="#B3127E" stroke-width="10"/><circle cx="205" cy="316" r="38" fill="#16181D"/><text x="205" y="334" text-anchor="middle" font-family="Geist,Arial,sans-serif" font-size="52" font-weight="600" fill="#F4F3EF">1</text><circle cx="500" cy="340" r="38" fill="#16181D"/><text x="500" y="358" text-anchor="middle" font-family="Geist,Arial,sans-serif" font-size="52" font-weight="600" fill="#F4F3EF">2</text><circle cx="253" cy="95" r="38" fill="#16181D"/><text x="253" y="113" text-anchor="middle" font-family="Geist,Arial,sans-serif" font-size="52" font-weight="600" fill="#F4F3EF">3</text><circle cx="487" cy="90" r="38" fill="#16181D"/><text x="487" y="108" text-anchor="middle" font-family="Geist,Arial,sans-serif" font-size="52" font-weight="600" fill="#F4F3EF">4</text></svg></div><div class="in"><h3>2. Plan, locate</h3><p class="txt">Split the task into steps, find each target</p><p class="tag">VLM</p></div></div>
@@ -117,7 +126,7 @@ p{font-size:28px;line-height:1.4}
 <p style="position:absolute;left:128px;top:786px;width:460px">The VLM does the reasoning. Two small local policies move the arms.</p>
 <p class="src">VLM: GLM-4.5V</p>
 </section>
-<section data-n="5" id="memory" class="c" data-transition="fade">
+<section data-n="6" id="memory" class="c" data-transition="fade">
 <h2>Memory captures cues as they appear</h2>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;margin-top:64px">
 <div class="rise" style="--i:0"><img class="shot" src="media/m1cue.png" alt="Key frame with coloured pads in the outer zones that show where each cube belongs" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:28px">Rules shown briefly</h3><p style="margin-top:12px;font-size:30px">The agent saves a key frame when a cue shows, so it keeps the rule after the pads go.</p></div>
@@ -126,7 +135,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src">Frames from MemBench tasks M1, M5 and M2, with the agent’s own overlays</p>
 </section>
-<section data-n="6" id="pointing" class="accent" data-transition="fade" style="padding:128px;display:flex;gap:80px;align-items:stretch">
+<section data-n="7" id="pointing" class="accent" data-transition="fade" style="padding:128px;display:flex;gap:80px;align-items:stretch">
 <div style="width:784px;display:flex;flex-direction:column;justify-content:space-between">
 <h2 style="font-size:96px;line-height:1.04;letter-spacing:-3px">The VLM points, the policy moves</h2>
 <div style="display:flex;flex-direction:column;gap:28px">
@@ -140,7 +149,7 @@ p{font-size:28px;line-height:1.4}
 <p style="font-size:36px;line-height:1.35;color:#FFF4FB">Text-only skills solved 1 of 10 unseen sorts. The final crosshair agent solves 8 of 10.</p>
 </div>
 </section>
-<section data-n="7" id="recovery" class="c" data-transition="fade">
+<section data-n="8" id="recovery" class="c" data-transition="fade">
 <h2>Grasp and release events trigger checks</h2>
 <div style="display:flex;gap:80px;margin-top:48px">
 <div style="width:800px"><video class="shot scr" src="media/drop.mp4" poster="media/drop.jpg" aria-label="Rollout in which a red cube is dropped mid-air and the right arm picks it up again" style="width:800px;height:600px;object-fit:cover" muted loop playsinline></video><img class="prt shot" src="media/drop.jpg" alt="Rollout in which a red cube is dropped mid-air and the right arm picks it up again" style="width:800px;height:600px;object-fit:cover"></div>
@@ -152,7 +161,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src">Clip and comparison: midterm planner with scripted motion primitives, 10 runs each. Clip is sped up.</p>
 </section>
-<section data-n="8" id="longsort" class="c" data-transition="fade">
+<section data-n="9" id="longsort" class="c" data-transition="fade">
 <h2>Only the full agent solves most unseen sorts</h2>
 <div style="display:flex;flex-direction:column;margin-top:40px">
 <div style="display:flex;gap:24px;align-items:flex-end;padding-bottom:20px"><p style="width:480px;color:#5C5F68">What each version is missing</p><p class="mk hd">VLM plans and checks</p><p class="mk hd">Separate Pick and Place</p><p class="mk hd">Crosshair on target</p><div class="cell2" style="display:block"><h3>L2: sort</h3><p>New colour rule</p></div><div class="cell2" style="display:block"><h3>L3: stack</h3><p>New order</p></div></div>
@@ -163,7 +172,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src">Successful runs. L3, pale bar: one more success when the step limit rises from 1,350 to 1,800 (4 / 10 at the standard limit).</p>
 </section>
-<section data-n="9" id="membench" class="c" data-transition="fade">
+<section data-n="10" id="membench" class="c" data-transition="fade">
 <h2>Working memory carries the agent through MemBench</h2>
 <div style="display:flex;gap:64px;margin-top:52px">
 <div style="width:1080px;display:flex;flex-direction:column">
@@ -181,7 +190,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src">10 seeds per task. Pale bars: extra successes with the longer step limit.</p>
 </section>
-<section data-n="10" id="rollouts" class="dark c" data-transition="fade">
+<section data-n="11" id="rollouts" class="dark c" data-transition="fade">
 <h2>LongSort rollouts in closed loop</h2>
 <div style="display:flex;gap:32px;margin-top:40px">
 <div style="width:816px"><video class="scr" src="media/l2.mp4" poster="media/l2.jpg" aria-label="LongSort L2 rollout: two arms move four cubes from the middle zone to the outer zones" style="width:816px;height:580px;object-fit:cover" muted loop playsinline></video><img class="prt" src="media/l2.jpg" alt="LongSort L2 rollout: two arms move four cubes from the middle zone to the outer zones" style="width:816px;height:580px;object-fit:cover"><p style="margin-top:16px;color:#F4F3EF">L2: four cubes sorted by a new colour rule</p></div>
@@ -189,7 +198,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src" style="color:#BDC0C8">Recorded with the midterm planner and scripted motion primitives. Clips are sped up.</p>
 </section>
-<section data-n="11" id="setup-limits" class="c" data-transition="fade">
+<section data-n="12" id="setup-limits" class="c" data-transition="fade">
 <h2>Setup, limitations and improvements</h2>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:56px;margin-top:64px">
 <div class="col rise" style="--i:0"><h3>Setup</h3>
@@ -206,7 +215,7 @@ p{font-size:28px;line-height:1.4}
 <p><b>Height:</b> collect demos at more working heights</p></div>
 </div>
 </section>
-<section data-n="12" id="team" class="c" data-transition="fade">
+<section data-n="13" id="team" class="c" data-transition="fade">
 <h2>Team contributions</h2>
 <table class="tbl" style="margin-top:56px;width:1664px;font-size:32px;color:#43464F">
 <tr><th style="width:26%;text-align:left">Member</th><th style="width:50%;text-align:left">Main work</th><th style="width:24%;text-align:left">Share</th></tr>
@@ -217,12 +226,12 @@ p{font-size:28px;line-height:1.4}
 </table>
 <p style="margin-top:auto;width:1200px">Report and slides: all four members.</p>
 </section>
-<section data-n="13" id="close" class="dark" style="padding:128px;display:flex;flex-direction:column;justify-content:space-between">
-<h2>Takeaways</h2>
+<section data-n="14" id="close" class="dark" style="padding:128px;display:flex;flex-direction:column;justify-content:space-between">
+<h2>Strengths and takeaways</h2>
 <div style="display:flex;flex-direction:column;gap:60px;width:1664px">
-<div class="rise" style="--i:0;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">1</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Free the VLA to focus on action</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Handle visual recognition, long-horizon planning and memory outside the policy.</p></div></div>
-<div class="rise" style="--i:1;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">2</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Keep each VLA skill specialised and atomic</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Narrow skills need less diverse data and carry out their tasks better.</p></div></div>
-<div class="rise" style="--i:2;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">3</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Show the VLM the snapshots that matter</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Useful views of the workspace let it supervise the task efficiently.</p></div></div>
+<div class="rise" style="--i:0;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">1</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">An elegant architecture</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">The VLM plans, remembers and checks from key snapshots. The skills only move the arms.</p></div></div>
+<div class="rise" style="--i:1;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">2</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Low cost, runs without a large GPU</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Each basic-task policy needs at most 256 MB of GPU memory, against 1,554 MB for SmolVLA. The VLM is called through an API.</p></div></div>
+<div class="rise" style="--i:2;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">3</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Small experts cover many scenes</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Pick and Place each learn one narrow job. The same two skills run all eight long tasks.</p></div></div>
 </div>
 <p style="color:#F78AD2">github.com/CXP-2024/eai2026-so101-project</p>
 </section>
