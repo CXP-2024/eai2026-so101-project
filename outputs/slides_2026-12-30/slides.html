@@ -198,7 +198,15 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src" style="color:#BDC0C8">Recorded with the midterm planner and scripted motion primitives. Clips are sped up.</p>
 </section>
-<section data-n="12" id="setup-limits" class="c" data-transition="fade">
+<section data-n="12" id="strengths" class="c" data-transition="fade">
+<h2>Strengths</h2>
+<div style="margin-top:64px;width:1664px;display:flex;flex-direction:column">
+<div class="row rise" style="--i:0;height:220px"><p class="big" style="width:480px;color:#B3127E">2 roles</p><div style="flex:1"><h3 style="font-size:44px;letter-spacing:-0.8px">An elegant architecture</h3><p style="margin-top:12px;font-size:32px">The VLM plans, remembers and checks. The skills only move the arms.</p></div></div>
+<div class="row rise" style="--i:1;height:220px"><p class="big" style="width:480px;color:#B3127E">256 MB</p><div style="flex:1"><h3 style="font-size:44px;letter-spacing:-0.8px">Low cost, runs without a large GPU</h3><p style="margin-top:12px;font-size:32px">The most GPU memory any basic-task policy needs, against 1,554 MB for SmolVLA. The VLM is called through an API.</p></div></div>
+<div class="row rise" style="--i:2;height:220px"><p class="big" style="width:480px;color:#B3127E">8 tasks</p><div style="flex:1"><h3 style="font-size:44px;letter-spacing:-0.8px">Small experts cover many scenes</h3><p style="margin-top:12px;font-size:32px">Pick and Place each learn one narrow job. The same two skills run all eight long tasks.</p></div></div>
+</div>
+</section>
+<section data-n="13" id="setup-limits" class="c" data-transition="fade">
 <h2>Setup, limitations and improvements</h2>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:56px;margin-top:64px">
 <div class="col rise" style="--i:0"><h3>Setup</h3>
@@ -215,7 +223,7 @@ p{font-size:28px;line-height:1.4}
 <p><b>Height:</b> collect demos at more working heights</p></div>
 </div>
 </section>
-<section data-n="13" id="team" class="c" data-transition="fade">
+<section data-n="14" id="team" class="c" data-transition="fade">
 <h2>Team contributions</h2>
 <table class="tbl" style="margin-top:56px;width:1664px;font-size:32px;color:#43464F">
 <tr><th style="width:26%;text-align:left">Member</th><th style="width:50%;text-align:left">Main work</th><th style="width:24%;text-align:left">Share</th></tr>
@@ -226,12 +234,12 @@ p{font-size:28px;line-height:1.4}
 </table>
 <p style="margin-top:auto;width:1200px">Report and slides: all four members.</p>
 </section>
-<section data-n="14" id="close" class="dark" style="padding:128px;display:flex;flex-direction:column;justify-content:space-between">
-<h2>Strengths and takeaways</h2>
+<section data-n="15" id="close" class="dark" style="padding:128px;display:flex;flex-direction:column;justify-content:space-between">
+<h2>Takeaways</h2>
 <div style="display:flex;flex-direction:column;gap:60px;width:1664px">
-<div class="rise" style="--i:0;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">1</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">An elegant architecture</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">The VLM plans, remembers and checks from key snapshots. The skills only move the arms.</p></div></div>
-<div class="rise" style="--i:1;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">2</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Low cost, runs without a large GPU</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Each basic-task policy needs at most 256 MB of GPU memory, against 1,554 MB for SmolVLA. The VLM is called through an API.</p></div></div>
-<div class="rise" style="--i:2;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">3</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Small experts cover many scenes</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Pick and Place each learn one narrow job. The same two skills run all eight long tasks.</p></div></div>
+<div class="rise" style="--i:0;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">1</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Free the VLA to focus on action</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Handle visual recognition, long-horizon planning and memory outside the policy.</p></div></div>
+<div class="rise" style="--i:1;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">2</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Keep each VLA skill specialised and atomic</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Narrow skills need less diverse data and carry out their tasks better.</p></div></div>
+<div class="rise" style="--i:2;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">3</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Show the VLM the snapshots that matter</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Useful views of the workspace let it supervise the task efficiently.</p></div></div>
 </div>
 <p style="color:#F78AD2">github.com/CXP-2024/eai2026-so101-project</p>
 </section>
