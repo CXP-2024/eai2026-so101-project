@@ -777,12 +777,13 @@ class EmbodiedSkillAgent:
 
         if moved_zone_map:
             for rem in self.steps[self.step_idx + 1 :]:
-                if rem.from_zone in moved_zone_map:
-                    new_z = moved_zone_map[rem.from_zone]
-                    old_z = rem.from_zone
-                    rem.from_zone = new_z
-                    if rem.subtask_prompt and old_z in rem.subtask_prompt:
-                        rem.subtask_prompt = rem.subtask_prompt.replace(old_z, new_z)
+                rem_z = self._infer_zone_from_desc(rem.subtask_prompt) or rem.target_zone
+                if rem_z in moved_zone_map:
+                    new_z = moved_zone_map[rem_z]
+                    if rem.target_zone == rem_z:
+                        rem.target_zone = new_z
+                    if rem.subtask_prompt and rem_z in rem.subtask_prompt:
+                        rem.subtask_prompt = rem.subtask_prompt.replace(rem_z, new_z)
         return bool(moved_zone_map)
 
     def get_step_action(self, obs: dict[str, Any]) -> np.ndarray:
@@ -854,7 +855,7 @@ class EmbodiedSkillAgent:
                 self._cube_boxes_norm.pop(cur.object_color.lower().strip(), None)
             if self.working_memory is not None:
                 self.working_memory.event_log.append(f"[{len(self.completed_steps)}] {cur.subtask_prompt}")
-                active_zone = (cur.from_zone or cur.target_zone or ("right" if cur.arm == "right" else "left"))
+                active_zone = (self._infer_zone_from_desc(cur.subtask_prompt) or cur.target_zone or ("right" if cur.arm == "right" else "left"))
                 self._update_memory_from_mid_episode_motion(active_zone)
             self.step_idx += 1
             self.steps_in_current = 0
