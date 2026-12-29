@@ -264,3 +264,17 @@ export HF_HUB_OFFLINE=1
 | 8 | 期中规划器，去腕部相机 (`ab_no_wrist`) | `LongSort L2-OOD` | `0/3` | **`1 / 10 (10.0%)`** | `11.8` | `midterm_ab_no_wrist.json` |
 | 9 | 期中规划器，每 25 步定期轮询 (`ab_periodic_25`) | `LongSort L2-OOD` | `0/3` | **`0 / 10 (0.0%)`** | `31.0` | `midterm_ab_periodic_25.json` |
 | 10 | 期中规划器，事件触发默认版 (`Ours_closed_loop`) | `LongSort L2-OOD` | `5/5` | **`8 / 10 (80.0%)`** | **`9.3`**（**-70.0%**） | `midterm_Ours_closed_loop.json` |
+
+### 10.2 Overnight `v6` Reticle Unification & Outer-Zone Stacking Recovery (`LongSort L3-OOD -> 6/10`)
+
+- **Root Cause Identified**:
+  1. `skill_coverage` and `any_start_skills` previously stored `place_on` `target_norm` projected at `z = 4.5 cm`, whereas `longsort_l3_train` and inference HSV grounding used the base cube's 2D centroid at `z = 1.5 cm` (~2.2% radial shift in outer zones, introducing a ~2 cm label conflict).
+  2. Outer-zone failed stacks left the top cube tightly adjacent to the base cube, where `vp_moe_pick_v5b` lacked adjacent outer-zone re-grasp coverage.
+  3. Code audit fixes in `src/eai_so101/vlm/monitor.py` (`reset_subgoal()` now clears `_front_buf` and resets `_was_open`/`_was_closed`) and `src/eai_so101/vlm/skill_agent.py` (relay prompt syntax alignment, `retract_arm` using active failed arm, full outer-zone bounds, and `place_replan_every=24`).
+- **Data & Training**:
+  - Relabeled all `place_on` segments in `skill_coverage` (360 eps) and `any_start_skills` (240 eps) to unified `z = 1.5 cm` (`skill_coverage_z15`, `any_start_skills_z15`).
+  - Collected 160 outer-zone adjacent re-grasp + stacking recovery episodes (`scripts/collect_outer_stack_recovery.py`, unified `z = 1.5 cm`).
+  - Retrained `vp_moe_place_v6_clean_360x480_d384` (12,000 steps, `l1 = 0.0175`) and `vp_moe_pick_v6_outer_360x480_d384` (8,000 steps, `l1 = 0.0165`).
+- **10-Seed OOD Verification** (`results/eval/overnight_v6_stack_6of10/summary.json`, seeds 0–9):
+  - **`LongSort L3-OOD`**: **`6/10 (60.0%)`** at 1,800 steps (`4/10` at 1,350 steps; `seed=0` 602 steps / 0 fails, `seed=8` 652 steps / 0 fails, `seed=6` 800 steps, `seed=9` 873 steps, `seed=7` 1,459 steps, `seed=5` 1,563 steps) — up from `5/10 (50.0%)`.
+  - **`LongSort L2-OOD` regression check**: **`8/10 (80.0%)`** — zero regression.

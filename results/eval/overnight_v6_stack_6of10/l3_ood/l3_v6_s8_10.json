@@ -1,0 +1,42 @@
+{
+  "tag": "l3_v6_s8_10",
+  "pick_ckpt": "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/outputs/runs/vp_moe_pick_v6_outer_360x480_d384/best.pt",
+  "place_ckpt": "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/outputs/runs/vp_moe_place_v6_clean_360x480_d384/best.pt",
+  "temporal_ensemble": false,
+  "replan_every": 32,
+  "num_episodes": 2,
+  "success_1350": 2,
+  "success_1800": 2,
+  "rate_1350": 1.0,
+  "rate_1800": 1.0,
+  "elapsed_sec": 377.5,
+  "episodes": [
+    {
+      "seed": 8,
+      "ok_1350": true,
+      "ok_1800": true,
+      "steps": 652,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 13,
+      "failed_events": [],
+      "elapsed_sec": 159.6
+    },
+    {
+      "seed": 9,
+      "ok_1350": true,
+      "ok_1800": true,
+      "steps": 873,
+      "subtasks_completed": 7,
+      "subtasks_total": 8,
+      "api_calls": 20,
+      "failed_events": [
+        "pick(not_grasped)",
+        "pick(not_grasped)",
+        "pick(not_grasped)",
+        "pick(not_grasped)"
+      ],
+      "elapsed_sec": 217.9
+    }
+  ]
+}

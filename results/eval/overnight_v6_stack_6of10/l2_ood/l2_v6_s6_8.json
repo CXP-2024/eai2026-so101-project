@@ -1,0 +1,25 @@
+{
+  "tag": "l2_v6_s6_8",
+  "pick_ckpt": "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/outputs/runs/vp_moe_pick_v6_outer_360x480_d384/best.pt",
+  "place_ckpt": "/efm-vepfs/group-jt/intern/gzh/eai2026-so101-project/outputs/runs/vp_moe_place_v6_clean_360x480_d384/best.pt",
+  "num_episodes": 2,
+  "success": 1,
+  "rate": 0.5,
+  "elapsed_sec": 446.7,
+  "episodes": [
+    {
+      "seed": 6,
+      "ok": true,
+      "steps": 811,
+      "api_calls": 15,
+      "elapsed_sec": 192.2
+    },
+    {
+      "seed": 7,
+      "ok": false,
+      "steps": 1100,
+      "api_calls": 20,
+      "elapsed_sec": 254.5
+    }
+  ]
+}
