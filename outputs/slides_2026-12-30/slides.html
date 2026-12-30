@@ -126,16 +126,7 @@ p{font-size:28px;line-height:1.4}
 <p style="position:absolute;left:128px;top:786px;width:460px">The VLM does the reasoning. Two small local policies move the arms.</p>
 <p class="src">VLM: GLM-4.5V</p>
 </section>
-<section data-n="6" id="memory" class="c" data-transition="fade">
-<h2>Memory captures cues as they appear</h2>
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;margin-top:64px">
-<div class="rise" style="--i:0"><img class="shot" src="media/m1cue.png" alt="Key frame with coloured pads in the outer zones that show where each cube belongs" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:28px">Rules shown briefly</h3><p style="margin-top:12px;font-size:30px">The agent saves a key frame when a cue shows, so it keeps the rule after the pads go.</p></div>
-<div class="rise" style="--i:1"><img class="shot" src="media/m5cue.png" alt="Key frame with a yellow frame and white beacon around the blue cube" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:28px">Order of events</h3><p style="margin-top:12px;font-size:30px">Cubes light up one by one. The agent stores the sequence as key frames.</p></div>
-<div class="rise" style="--i:2"><img class="shot" src="media/diff.png" alt="Two moving cups highlighted, each with a key point at its centre" style="width:528px;height:396px;object-fit:cover"><h3 style="margin-top:28px">Occlusion</h3><p style="margin-top:12px;font-size:30px">Cups hide the cubes. The agent tracks a key point on each cup through every swap.</p></div>
-</div>
-<p class="src">Frames from MemBench tasks M1, M5 and M2, with the agent’s own overlays</p>
-</section>
-<section data-n="7" id="pointing" class="accent" data-transition="fade" style="padding:128px;display:flex;gap:80px;align-items:stretch">
+<section data-n="6" id="pointing" class="accent" data-transition="fade" style="padding:128px;display:flex;gap:80px;align-items:stretch">
 <div style="width:784px;display:flex;flex-direction:column;justify-content:space-between">
 <h2 style="font-size:96px;line-height:1.04;letter-spacing:-3px">Visual interface for skill policy</h2>
 <div style="display:flex;flex-direction:column;gap:24px">
@@ -176,19 +167,7 @@ p{font-size:28px;line-height:1.4}
 <p style="font-size:36px;line-height:1.35;color:#FFF4FB">Text-only skills solved 1 of 10 unseen sorts. The final crosshair agent solves 8 of 10.</p>
 </div>
 </section>
-<section data-n="8" id="recovery" class="c" data-transition="fade">
-<h2>Grasp and release events trigger checks</h2>
-<div style="display:flex;gap:80px;margin-top:48px">
-<div style="width:800px"><video class="shot scr" src="media/drop.mp4" poster="media/drop.jpg" aria-label="Rollout in which a red cube is dropped mid-air and the right arm picks it up again" style="width:800px;height:600px;object-fit:cover" muted loop playsinline></video><img class="prt shot" src="media/drop.jpg" alt="Rollout in which a red cube is dropped mid-air and the right arm picks it up again" style="width:800px;height:600px;object-fit:cover"></div>
-<div style="width:784px;height:600px;display:flex;flex-direction:column;justify-content:space-between">
-<div><h3>When to check</h3><p style="margin-top:8px">The gripper closes and lifts, opens and backs away, or a step runs out of time.</p></div>
-<div><h3>What the VLM sees</h3><p style="margin-top:8px">Two front frames and a close-up from the working arm’s wrist camera.</p></div>
-<div style="display:flex;gap:40px;align-items:center;border-top:4px solid #16181D;padding-top:36px"><p class="big">−70.0%</p><p style="flex:1;font-size:32px">VLM calls, compared with checking every 25 steps</p></div>
-</div>
-</div>
-<p class="src">Clip and comparison: midterm planner with scripted motion primitives, 10 runs each. Clip is sped up.</p>
-</section>
-<section data-n="9" id="longsort" class="c" data-transition="fade">
+<section data-n="7" id="longsort" class="c" data-transition="fade">
 <h2>Only the full agent solves most unseen sorts</h2>
 <p style="margin-top:12px;font-size:27px;line-height:1.35;color:#5C5F68"><b style="color:#16181D">LongSort L2:</b> sort 4 cubes to left/right under an unseen colour rule (8 sub-steps). &nbsp;&nbsp;<b style="color:#16181D">L3:</b> sort and stack two 2-cube towers in an unseen order (8 sub-steps).</p>
 <div style="display:flex;flex-direction:column;margin-top:24px">
@@ -200,7 +179,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src">Successful runs. L3, pale bar: one more success when the step limit rises from 1,350 to 1,800 (4 / 10 at the standard limit).</p>
 </section>
-<section data-n="10" id="membench" class="c" data-transition="fade">
+<section data-n="8" id="membench" class="c" data-transition="fade">
 <h2>Working memory carries the agent through MemBench</h2>
 <div style="display:flex;gap:64px;margin-top:52px">
 <div style="width:1080px;display:flex;flex-direction:column">
@@ -218,7 +197,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src">10 seeds per task. Pale bars: extra successes with the longer step limit.</p>
 </section>
-<section data-n="11" id="rollouts" class="dark c" data-transition="fade">
+<section data-n="9" id="rollouts" class="dark c" data-transition="fade">
 <h2>LongSort rollouts in closed loop</h2>
 <div style="display:flex;gap:32px;margin-top:40px">
 <div style="width:816px"><video class="scr" src="media/l2.mp4" poster="media/l2.jpg" aria-label="LongSort L2 rollout: two arms move four cubes from the middle zone to the outer zones" style="width:816px;height:580px;object-fit:cover" muted loop playsinline></video><img class="prt" src="media/l2.jpg" alt="LongSort L2 rollout: two arms move four cubes from the middle zone to the outer zones" style="width:816px;height:580px;object-fit:cover"><p style="margin-top:16px;color:#F4F3EF">L2: four cubes sorted by a new colour rule</p></div>
@@ -226,7 +205,7 @@ p{font-size:28px;line-height:1.4}
 </div>
 <p class="src" style="color:#BDC0C8">Recorded with the midterm planner and scripted motion primitives. Clips are sped up.</p>
 </section>
-<section data-n="12" id="strengths" class="c" data-transition="fade">
+<section data-n="10" id="strengths" class="c" data-transition="fade">
 <h2>Strengths</h2>
 <div style="margin-top:64px;width:1664px;display:flex;flex-direction:column">
 <div class="row rise" style="--i:0;height:220px"><p class="big" style="width:480px;color:#B3127E">2 roles</p><div style="flex:1"><h3 style="font-size:44px;letter-spacing:-0.8px">An elegant architecture</h3><p style="margin-top:12px;font-size:32px">The VLM plans, remembers and checks. The skills only move the arms.</p></div></div>
@@ -234,7 +213,7 @@ p{font-size:28px;line-height:1.4}
 <div class="row rise" style="--i:2;height:220px"><p class="big" style="width:480px;color:#B3127E">8 tasks</p><div style="flex:1"><h3 style="font-size:44px;letter-spacing:-0.8px">Small experts cover many scenes</h3><p style="margin-top:12px;font-size:32px">Pick and Place each learn one narrow job. The same two skills run all eight long tasks.</p></div></div>
 </div>
 </section>
-<section data-n="13" id="setup-limits" class="c" data-transition="fade">
+<section data-n="11" id="setup-limits" class="c" data-transition="fade">
 <h2>Setup, limitations and improvements</h2>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:56px;margin-top:64px">
 <div class="col rise" style="--i:0"><h3>Setup</h3>
@@ -251,7 +230,7 @@ p{font-size:28px;line-height:1.4}
 <p><b>Height:</b> collect demos at more working heights</p></div>
 </div>
 </section>
-<section data-n="14" id="team" class="c" data-transition="fade">
+<section data-n="12" id="team" class="c" data-transition="fade">
 <h2>Team contributions</h2>
 <table class="tbl" style="margin-top:56px;width:1664px;font-size:32px;color:#43464F">
 <tr><th style="width:26%;text-align:left">Member</th><th style="width:50%;text-align:left">Main work</th><th style="width:24%;text-align:left">Share</th></tr>
@@ -261,15 +240,6 @@ p{font-size:28px;line-height:1.4}
 <tr><td><b>Zhenbang Pan</b></td><td>Real-robot policy and testing</td><td>25%</td></tr>
 </table>
 <p style="margin-top:auto;width:1200px">Report and slides: all four members.</p>
-</section>
-<section data-n="15" id="close" class="dark" style="padding:128px;display:flex;flex-direction:column;justify-content:space-between">
-<h2>Takeaways</h2>
-<div style="display:flex;flex-direction:column;gap:60px;width:1664px">
-<div class="rise" style="--i:0;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">1</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Free the VLA to focus on action</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Handle visual recognition, long-horizon planning and memory outside the policy.</p></div></div>
-<div class="rise" style="--i:1;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">2</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Keep each VLA skill specialised and atomic</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Narrow skills need less diverse data and carry out their tasks better.</p></div></div>
-<div class="rise" style="--i:2;display:flex;gap:48px"><p style="width:64px;font-size:60px;line-height:1.1;font-weight:600;color:#F78AD2">3</p><div style="flex:1"><h3 style="font-size:60px;line-height:1.1;letter-spacing:-1.4px">Show the VLM the snapshots that matter</h3><p style="margin-top:16px;font-size:36px;line-height:1.35;color:#D5D7DD">Useful views of the workspace let it supervise the task efficiently.</p></div></div>
-</div>
-<p style="color:#F78AD2">github.com/CXP-2024/eai2026-so101-project</p>
 </section>
 </div><script>const S=[...document.querySelectorAll('#deck>section')],D=document.getElementById('deck');let n=Math.min(S.length,Math.max(1,parseInt(location.hash.slice(1))||1))-1;
 function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080);D.style.transform=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-1080*k)/2}px) scale(${k})`}
