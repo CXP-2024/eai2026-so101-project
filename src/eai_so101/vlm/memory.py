@@ -704,8 +704,11 @@ def extract_working_memory_vlm(
         coords = payload.get("initial_object_coords_1000")
         if isinstance(coords, dict):
             for k, v in coords.items():
-                if isinstance(v, list) and len(v) == 2:
-                    wm.initial_object_coords_1000[str(k).lower().strip()] = [int(round(float(v[0]))), int(round(float(v[1])))]
+                if isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float, str)) for x in v):
+                    try:
+                        wm.initial_object_coords_1000[str(k).lower().strip()] = [int(round(float(v[0]))), int(round(float(v[1])))]
+                    except (TypeError, ValueError):
+                        pass
         ftz = payload.get("final_target_zone")
         if isinstance(ftz, str):
             wm.final_target_zone = ftz.lower().strip()
