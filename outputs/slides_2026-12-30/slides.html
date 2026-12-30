@@ -138,10 +138,37 @@ p{font-size:28px;line-height:1.4}
 <section data-n="7" id="pointing" class="accent" data-transition="fade" style="padding:128px;display:flex;gap:80px;align-items:stretch">
 <div style="width:784px;display:flex;flex-direction:column;justify-content:space-between">
 <h2 style="font-size:96px;line-height:1.04;letter-spacing:-3px">Visual interface for skill policy</h2>
-<div style="display:flex;flex-direction:column;gap:28px">
-<div><h3>Locate</h3><p style="color:#FFE3F4">The VLM gives a rough position on a zoomed crop.</p></div>
-<div><h3>Refine</h3><p style="color:#FFE3F4">Local colour matching pulls it onto the cube.</p></div>
-<div><h3>Act</h3><p style="color:#FFE3F4">The Pick or Place policy follows the crosshair.</p></div>
+<div style="display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;gap:24px;align-items:center">
+<svg width="132" height="96" viewBox="0 0 132 96" style="flex-shrink:0;border-radius:8px;background:#7A0B56;border:2px solid #F78AD2" role="img" aria-label="Locate diagram: VLM rough bounding box on a zoomed grid">
+<g stroke="#B84B93" stroke-width="1.2" opacity="0.65"><line x1="44" y1="0" x2="44" y2="96"/><line x1="88" y1="0" x2="88" y2="96"/><line x1="0" y1="32" x2="132" y2="32"/><line x1="0" y1="64" x2="132" y2="64"/></g>
+<rect x="52" y="34" width="28" height="28" rx="3" fill="#E84855"/>
+<rect x="34" y="20" width="54" height="52" rx="4" fill="none" stroke="#FFF4FB" stroke-width="2.5" stroke-dasharray="6 4"/>
+<circle cx="54" cy="41" r="4.5" fill="#FFF4FB"/>
+</svg>
+<div><h3>1. Locate</h3><p style="color:#FFE3F4">The VLM gives a rough position on a zoomed crop.</p></div>
+</div>
+<div style="display:flex;gap:24px;align-items:center">
+<svg width="132" height="96" viewBox="0 0 132 96" style="flex-shrink:0;border-radius:8px;background:#7A0B56;border:2px solid #F78AD2" role="img" aria-label="Refine diagram: local colour matching snaps point to cube centre">
+<rect x="46" y="28" width="40" height="40" rx="4" fill="#E84855" stroke="#FFE3F4" stroke-width="2.5"/>
+<circle cx="53" cy="37" r="4" fill="none" stroke="#FFE3F4" stroke-width="2" opacity="0.8"/>
+<path d="M56 40 L63 46" stroke="#FFF4FB" stroke-width="2.5" fill="none"/>
+<polygon points="66,48 59,47 64,41" fill="#FFF4FB"/>
+<circle cx="66" cy="48" r="5" fill="#FFF4FB"/>
+</svg>
+<div><h3>2. Refine</h3><p style="color:#FFE3F4">Local colour matching pulls it onto the cube.</p></div>
+</div>
+<div style="display:flex;gap:24px;align-items:center">
+<svg width="132" height="96" viewBox="0 0 132 96" style="flex-shrink:0;border-radius:8px;background:#7A0B56;border:2px solid #F78AD2" role="img" aria-label="Act diagram: crosshair locked on cube guiding the gripper policy">
+<rect x="50" y="34" width="32" height="32" rx="3" fill="#E84855"/>
+<circle cx="66" cy="50" r="22" fill="none" stroke="#FF4CE0" stroke-width="3.5"/>
+<path d="M66 35V65M51 50H81" stroke="#FF4CE0" stroke-width="3" fill="none"/>
+<path d="M18 22 C32 22, 42 32, 49 40" stroke="#FFF4FB" stroke-width="3" fill="none" stroke-linecap="round"/>
+<polygon points="52,43 44,41 50,35" fill="#FFF4FB"/>
+<path d="M10 14 L22 14 L22 30 L10 30" fill="none" stroke="#FFF4FB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div><h3>3. Act</h3><p style="color:#FFE3F4">The Pick or Place policy follows the crosshair.</p></div>
+</div>
 </div>
 </div>
 <div style="width:800px;display:flex;flex-direction:column;justify-content:space-between">
