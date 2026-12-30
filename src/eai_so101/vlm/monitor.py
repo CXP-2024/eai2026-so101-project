@@ -92,15 +92,12 @@ class EventTriggeredMonitor:
         self.reset_subgoal(keep_retries=False)
 
     def reset_subgoal(self, keep_retries: bool = False) -> None:
-        self._front_buf.clear()
         self._wrist_buf.clear()
         self._q_history.clear()
         self.steps_in_subgoal = 0
         if not keep_retries:
             self.retries_on_current = 0
         self._checked_this_attempt_at = -999
-        self._was_open = False
-        self._was_closed = False
         self._saw_close_event = False
         self._steps_since_close = 0
         self._saw_open_event = False

@@ -68,7 +68,6 @@ def build_default_skill_registry(
     place_ckpt: str | Path,
     device: str = "cuda",
     replan_every: int = 32,
-    place_replan_every: int | None = 24,
     temporal_ensemble: bool = False,
     ensemble_m: float = 0.05,
     retract_steps: int = 14,
@@ -92,7 +91,7 @@ def build_default_skill_registry(
         PlaceSkill(
             checkpoint_path=place_ckpt,
             device=device,
-            replan_every=replan_every if place_replan_every is None else place_replan_every,
+            replan_every=replan_every,
             temporal_ensemble=temporal_ensemble,
             ensemble_m=ensemble_m,
             text_encoder=shared_enc,
@@ -166,7 +165,6 @@ class EmbodiedSkillAgent:
         vlm_client: ParateraVLMClient,
         device: str = "cuda",
         replan_every: int = 32,
-        place_replan_every: int | None = 24,
         temporal_ensemble: bool = False,
         ensemble_m: float = 0.05,
         window_k: int = 2,
@@ -184,7 +182,6 @@ class EmbodiedSkillAgent:
             place_ckpt=place_ckpt,
             device=device,
             replan_every=replan_every,
-            place_replan_every=place_replan_every,
             temporal_ensemble=temporal_ensemble,
             ensemble_m=ensemble_m,
             retract_steps=retract_steps,
@@ -232,11 +229,11 @@ class EmbodiedSkillAgent:
     def _zone_x_bounds(zone: str | None) -> tuple[float, float] | None:
         z = (zone or "").lower().strip()
         if z == "right":
-            return (0.02, 0.42)
+            return (0.04, 0.40)
         if z == "middle":
             return (0.28, 0.72)
         if z == "left":
-            return (0.58, 0.98)
+            return (0.60, 0.96)
         return None
 
     @staticmethod
@@ -698,8 +695,8 @@ class EmbodiedSkillAgent:
                         skill="place_in_zone",
                         object_color=cur.object_color,
                         target_zone="middle",
-                        slot=None,
-                        subtask_prompt=f"{other_arm} arm: place the {cur.object_color} cube in the middle zone",
+                        slot="center",
+                        subtask_prompt=f"{other_arm} arm: place the {cur.object_color} cube in the middle zone (center)",
                     )
                     self.steps.insert(self.step_idx, relay_place)
                     self.steps.insert(self.step_idx, relay_pick)
@@ -895,6 +892,7 @@ class EmbodiedSkillAgent:
                 self.step_idx -= 1
                 if self.completed_steps and self.completed_steps[-1] == self.steps[self.step_idx]:
                     self.completed_steps.pop()
+                retract_arm = self.steps[self.step_idx].arm
             self._active_step_key = None
             self._active_skill = None
             self._active_call = None
